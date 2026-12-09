@@ -45,6 +45,9 @@ function invAdd(id, n) { S.inv[id] = inv(id) + n; if (S.inv[id] <= 0) delete S.i
 function hasAll(need, mul = 1) { return Object.keys(need).every(k => inv(k) >= need[k] * mul); }
 function takeAll(need, mul = 1) { for (const k in need) invAdd(k, -need[k] * mul); }
 const weightOf = (id, n) => ITEMS[id].w * n;
+const itemsWeight = its => its.reduce((a, x) => a + weightOf(x.item, x.qty), 0);
+const itemsHave = its => its.every(x => inv(x.item) >= x.qty);
+const itemsText = its => its.map(x => `${x.qty}× ${ITEMS[x.item].n}`).join(', ');
 function log(t) { S.log.unshift({t: Date.now(), x: t}); if (S.log.length > 30) S.log.length = 30; }
 
 const travelMs = (p, st) => p.r * 18 / st.spd * 1000;
@@ -94,21 +97,27 @@ const upMoney = (s, lvl) => Math.round(300 * lvl * lvl * (1 + s.mk * .6));
 
 /* zakázky */
 function genOrder(easy) {
-  let p, it;
-  if (easy) { p = PLANETS[0]; it = pick(['iron', 'stone']); }
+  let p, lines = [];
+  if (easy) { p = PLANETS[0]; lines = [{item: pick(['iron', 'stone']), qty: ri(12, 24)}]; }
   else {
     const w = PLANETS.map(x => 1 / (1 + x.r * .18)), tot = w.reduce((a, b) => a + b, 0);
     let r = Math.random() * tot, i = 0; while ((r -= w[i]) > 0 && i < w.length - 1) i++;
-    p = PLANETS[i]; it = pick(p.wants);
+    p = PLANETS[i];
+    const x = Math.random(), n = Math.min(p.wants.length, x < .5 ? 1 : x < .82 ? 2 : 3);
+    const pool = p.wants.slice();
+    for (let k = 0; k < n; k++) {
+      const it = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], q = QTY[it];
+      let qty = ri(q[0], q[1]); if (n > 1) qty = Math.max(q[0], Math.round(qty * .65));
+      lines.push({item: it, qty});
+    }
   }
-  const q = QTY[it], qty = easy ? ri(12, 24) : ri(q[0], q[1]);
-  const mult = 1.4 + rnd(0, .55) + p.d * .07;
-  const reward = Math.round(qty * ITEMS[it].v * mult / 5) * 5;
+  const mult = 1.4 + rnd(0, .55) + p.d * .07 + (lines.length - 1) * .06;
+  const reward = Math.round(lines.reduce((a, l) => a + l.qty * ITEMS[l.item].v, 0) * mult / 5) * 5;
   let tok = 0;
   if (p.d >= 3 && Math.random() < .3) tok = 1;
   if (p.d >= 4 && Math.random() < .2) tok = 2;
   if (Math.random() < .04) tok = Math.max(tok, 1);
-  return {id: S.nid++, p: p.id, item: it, qty, reward, tok, exp: Date.now() + rnd(7, 16) * 60000};
+  return {id: S.nid++, p: p.id, items: lines, reward, tok, exp: Date.now() + rnd(7, 16) * 60000};
 }
 function tickOrders() {
   const now = Date.now(); let ch = false;
@@ -124,17 +133,18 @@ function dispatch(oid, sid) {
   const o = S.orders.find(x => x.id === oid), s = S.ships.find(x => x.id === sid);
   if (!o || !s || s.m) return;
   const p = PLANETS[o.p], st = stats(s);
-  if (inv(o.item) < o.qty) return toast('Nemáš dost ' + ITEMS[o.item].n, 'bad');
-  if (weightOf(o.item, o.qty) > st.cap) return toast('Loď to neunese', 'bad');
+  const miss = o.items.find(x => inv(x.item) < x.qty);
+  if (miss) return toast('Nemáš dost: ' + ITEMS[miss.item].n, 'bad');
+  if (itemsWeight(o.items) > st.cap) return toast('Loď to neunese', 'bad');
   if (s.hp < st.hullMax * .3) return toast('Loď je příliš poškozená – oprav ji', 'bad');
   const fuel = fuelCost(p, st);
   if (S.money < fuel) return toast('Nemáš na palivo ' + money(fuel), 'bad');
-  S.money -= fuel; invAdd(o.item, -o.qty);
+  S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
   const t = travelMs(p, st), now = Date.now();
-  s.m = {p: o.p, item: o.item, qty: o.qty, reward: o.reward, tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
+  s.m = {p: o.p, items: o.items, reward: o.reward, tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
     encOut: Math.random() < pEnc(p) ? enemyFor(p.d) : null, encBack: Math.random() < pEnc(p) ? enemyFor(p.d) : null, outDone: false};
   S.orders = S.orders.filter(x => x.id !== oid);
-  log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${o.qty}× ${ITEMS[o.item].n})`);
+  log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${itemsText(o.items)})`);
   closeModal(); toast('Loď vyslána k ' + p.n, 'ok'); render();
 }
 function tickShips() {
@@ -152,7 +162,7 @@ function tickShips() {
       }
       if (!lost) {
         S.money += m.reward; S.tokens += m.tok; S.stats.delivered++; S.stats.earned += m.reward;
-        log(`<b>${p.n}</b>: doručeno ${m.qty}× ${ITEMS[m.item].n} → +${money(m.reward)}${m.tok ? ' +' + m.tok + '◈' : ''}`);
+        log(`<b>${p.n}</b>: doručeno ${itemsText(m.items)} → +${money(m.reward)}${m.tok ? ' +' + m.tok + '◈' : ''}`);
         toast(`${p.n}: +${money(m.reward)}${m.tok ? ' +' + m.tok + ' ◈' : ''}`, 'ok');
       }
     }
@@ -233,16 +243,18 @@ SCREENS.orders = v => {
   const now = Date.now();
   let list = S.orders.slice();
   if (ui.filter != null) list = list.filter(o => o.p === ui.filter);
-  const can = o => inv(o.item) >= o.qty;
+  const can = o => itemsHave(o.items);
   list.sort((a, b) => (can(b) - can(a)) || (PLANETS[a.p].r - PLANETS[b.p].r));
   let h = `<div class="hd"><div><h1>Objednávky</h1><div class="sub">NPC OBJEDNÁVKY · PŘIJMI A VYŠLI LOĎ</div></div><span class="tag">${S.orders.length}</span></div>`;
   if (ui.filter != null) h += `<div class="row" style="margin-bottom:10px"><span class="tag w">PLANETA: ${PLANETS[ui.filter].n}</span><button class="btn sm ghost" data-act="filterPlanet" data-id="">Zrušit filtr ✕</button></div>`;
   if (!list.length) h += `<div class="empty">Pro tuto planetu teď nejsou žádné zakázky.<br>Nové přibývají průběžně.</div>`;
   for (const o of list) {
-    const p = PLANETS[o.p], it = ITEMS[o.item], ok = can(o);
-    h += `<div class="card ${ok ? '' : 'dim'}"><div class="row">${icon(o.item)}<div class="grow"><div class="row sp"><div class="big">${o.qty}× ${it.n.toUpperCase()}</div><div class="big or">${money(o.reward)}${o.tok ? ` <span style="font-size:13px">+${o.tok}◈</span>` : ''}</div></div>
-      <div class="row sp" style="margin-top:3px;font-size:10px"><span class="mut">${p.n} · ${p.sp.toUpperCase()}</span>${dng(p.d)}</div></div></div>
-      <div class="row sp" style="margin-top:8px"><div style="font-size:10px"><span class="mut">SKLAD </span><b class="${ok ? 'ok' : 'bad'}">${inv(o.item)}/${o.qty}</b> <span class="mut"> · ${kg(weightOf(o.item, o.qty))} · vyprší </span><span class="mono" data-cd="${o.exp}"></span></div>
+    const p = PLANETS[o.p], ok = can(o), w = itemsWeight(o.items);
+    h += `<div class="card ${ok ? '' : 'dim'}"><div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => { const e = inv(x.item) >= x.qty;
+      return `<div class="row" style="margin-bottom:5px">${icon(x.item, true)}<div class="big grow">${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div><b class="${e ? 'ok' : 'bad'}" style="font-size:10px">${inv(x.item)}/${x.qty}</b></div>`; }).join('')}</div>
+      <div class="big or" style="text-align:right;padding-left:8px">${money(o.reward)}${o.tok ? `<div style="font-size:12px">+${o.tok}◈</div>` : ''}</div></div>
+      <div class="row sp" style="font-size:10px;margin-top:2px"><span class="mut">${p.n} · ${p.sp.toUpperCase()}</span>${dng(p.d)}</div>
+      <div class="row sp" style="margin-top:8px"><div style="font-size:10px"><span class="mut">${o.items.length > 1 ? o.items.length + ' DRUHY · ' : ''}${kg(w)} · vyprší </span><span class="mono" data-cd="${o.exp}"></span></div>
       <button class="btn sm ${ok ? 'or' : 'off'}" data-act="orderGo" data-id="${o.id}">${ok ? 'Přijmout' : 'Chybí zboží'}</button></div></div>`;
   }
   v.innerHTML = h;
@@ -250,9 +262,9 @@ SCREENS.orders = v => {
 
 function orderModal(oid) {
   const o = S.orders.find(x => x.id === oid); if (!o) return;
-  const p = PLANETS[o.p], it = ITEMS[o.item], w = weightOf(o.item, o.qty);
+  const p = PLANETS[o.p], w = itemsWeight(o.items);
   let h = `<div class="row sp"><h1>Vyber loď</h1><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="card"><div class="row">${icon(o.item)}<div class="grow"><div class="big">${o.qty}× ${it.n.toUpperCase()} → ${p.n}</div><div class="sub">${kg(w)} · odměna ${money(o.reward)} · nebezpečí ${dng(p.d)}</div></div></div></div>`;
+    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => `<div class="row" style="margin-top:6px">${icon(x.item, true)}<div class="grow">${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div></div>`).join('')}<div class="sub">${kg(w)} · odměna ${money(o.reward)} · nebezpečí ${dng(p.d)}</div></div>`;
   const idle = S.ships.filter(s => !s.m);
   if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě.</div>`;
   for (const s of idle) {
@@ -432,7 +444,7 @@ function render() {
 }
 function hud() {
   $('#hMoney').textContent = money(S.money); $('#hTok').textContent = '◈ ' + S.tokens;
-  const nOrd = S.orders.filter(o => inv(o.item) >= o.qty).length, e1 = $('#bOrd'); e1.textContent = nOrd; e1.style.display = nOrd ? 'block' : 'none';
+  const nOrd = S.orders.filter(o => itemsHave(o.items)).length, e1 = $('#bOrd'); e1.textContent = nOrd; e1.style.display = nOrd ? 'block' : 'none';
   const nb = S.printers.filter(p => p.job).length, e2 = $('#bWork'); e2.textContent = nb; e2.style.display = nb ? 'block' : 'none';
 }
 function updateTimers() {
@@ -504,6 +516,8 @@ function boot() {
 function init() {
   S = load() || newState();
   // doplnění případně chybějících polí
+  const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
+  S.orders.forEach(mig); S.ships.forEach(sh => mig(sh.m));
   S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
   tickShips(); tickPrint(); tickOrders();
   render(); boot();

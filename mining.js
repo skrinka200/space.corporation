@@ -99,7 +99,7 @@ const Mining = (() => {
     if (sp > 12) {
       let ta = Math.atan2(ship.vy, ship.vx), da = ta - ship.a;
       while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
-      ship.a += da * Math.min(1, dt * 9);
+      ship.a += da * (1 - Math.exp(-9 * dt));
     }
     // asteroidy
     for (const a of ast) { a.x += a.dx * dt; a.y += a.dy * dt; a.rot += a.vr * dt;

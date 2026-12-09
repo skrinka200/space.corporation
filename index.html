@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=1">
+<link rel="stylesheet" href="./style.css?v=2">
 </head>
 <body>
 
@@ -54,7 +54,7 @@
   <div id="mHud">
     <div class="mTop">
       <div><small id="mShip">LOĎ</small><div class="cbar"><i id="mFill"></i><span id="mCap">0 / 0 kg</span></div></div>
-      <button class="btn or" id="mBack">NÁVRAT ▸</button>
+      <button class="btn ghost sm" id="soundbtn" type="button" aria-pressed="true" title="Vypnout zvukové efekty">SFX ON</button><button class="btn or" id="mBack">NÁVRAT ▸</button>
     </div>
     <div id="mHaul"></div>
     <div id="mMsg"></div>
@@ -64,7 +64,7 @@
 </div>
 
 <script src="./data.js?v=2"></script>
-<script src="./mining.js?v=1"></script>
+<script src="./mining.js?v=2"></script>
 <script src="./game.js?v=3"></script>
 <script>
 if ('serviceWorker' in navigator) {

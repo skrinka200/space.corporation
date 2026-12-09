@@ -7,6 +7,36 @@ const Mining = (() => {
   let msg = '', msgT = 0, tAcc = 0, tokens = 0, cam = {x:0, y:0};
   const rnd = (a, b) => a + Math.random() * (b - a);
   const $ = s => document.querySelector(s);
+  // Syntetické zvuky přes Web Audio; první uživatelský vstup audio odemkne.
+  let audioCtx = null, soundOn = true, lastLaserSfx = 0, lastCollectSfx = 0;
+  function playSfx(kind) {
+    if (!soundOn) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const presets = {
+        ui: [520, 760, .045, .025, 'sine'], start: [180, 520, .22, .055, 'triangle'],
+        stop: [480, 210, .18, .045, 'triangle'], laser: [190, 125, .11, .018, 'sawtooth'],
+        collect: [620, 920, .12, .045, 'sine'], rare: [720, 1420, .34, .065, 'sine'],
+        blocked: [230, 150, .16, .035, 'square'], break: [260, 70, .2, .045, 'triangle'], on: [440, 880, .14, .045, 'sine']
+      };
+      const [from, to, dur, vol, wave] = presets[kind] || presets.ui;
+      const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = wave; osc.frequency.setValueAtTime(from, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(35, to), now + dur);
+      gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(vol, now + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + dur + .02);
+    } catch (_) { /* Chyba zvukového zařízení nesmí zastavit hru. */ }
+  }
+  function updateSoundButton() {
+    const b = $('#soundbtn'); if (!b) return;
+    b.textContent = soundOn ? 'SFX ON' : 'SFX OFF';
+    b.setAttribute('aria-pressed', String(soundOn));
+    b.title = soundOn ? 'Vypnout zvukové efekty' : 'Zapnout zvukové efekty';
+  }
 
   function haulWeight() {
     let w = 0;
@@ -40,6 +70,7 @@ const Mining = (() => {
     st = stats; cb = onExit; haul = {}; tokens = 0;
     cv = $('#mc'); ctx = cv.getContext('2d');
     $('#mine').hidden = false;
+    playSfx('start');
     $('#mShip').textContent = name;
     resize();
     ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null};
@@ -52,6 +83,7 @@ const Mining = (() => {
   }
   function stop() {
     if (!running) return;
+    playSfx('stop');
     running = false; cancelAnimationFrame(raf);
     $('#mine').hidden = true; laser = false;
     const h = haul, t = tokens;
@@ -118,9 +150,10 @@ const Mining = (() => {
       if (d < range && d < best) { best = d; ship.tgt = a; }
     }
     if (laser && ship.tgt) {
+      if (performance.now() - lastLaserSfx > 170) { playSfx('laser'); lastLaserSfx = performance.now(); }
       const a = ship.tgt, w = haulWeight();
       if (w + ITEMS[a.t].w > st.cap + 1e-6) {
-        if (msgT <= 0 || msg !== 'NÁKLADNÍ PROSTOR PLNÝ') say('NÁKLADNÍ PROSTOR PLNÝ');
+        if (msgT <= 0 || msg !== 'NÁKLADNÍ PROSTOR PLNÝ') { playSfx('blocked'); say('NÁKLADNÍ PROSTOR PLNÝ'); }
         msgT = 1;
       } else {
         a.hp -= (22 * st.mine) * dt;
@@ -131,11 +164,13 @@ const Mining = (() => {
           if (haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) break;
           a.given++; haul[a.t] = (haul[a.t] || 0) + 1;
           pops.push({x: a.x, y: a.y - a.s, t: '+1 ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
+          if (performance.now() - lastCollectSfx > 110) { playSfx('collect'); lastCollectSfx = performance.now(); }
           uiHud();
         }
         if (a.hp <= 0) {
+          playSfx('break');
           // zbytek jednotek dokončit
-          if (a.t === 'ropadium' && Math.random() < .3) { tokens++; say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
+          if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
           for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
           ast[ast.indexOf(a)] = spawnRock(true);
           ship.tgt = null;
@@ -254,7 +289,9 @@ const Mining = (() => {
 
   // ovládání
   function bind() {
-    const jz = $('#joyzone'), lb = $('#lasbtn');
+    const jz = $('#joyzone'), lb = $('#lasbtn');    $('#soundbtn').addEventListener('click', () => { soundOn = !soundOn; updateSoundButton(); if (soundOn) playSfx('on'); });
+    updateSoundButton();
+    document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !['soundbtn', 'lasbtn', 'mBack'].includes(b.id)) playSfx('ui'); }, true);
     jz.addEventListener('pointerdown', e => {
       if (joy.on) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY;
       jz.setPointerCapture(e.pointerId); e.preventDefault();

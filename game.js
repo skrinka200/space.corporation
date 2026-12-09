@@ -3,6 +3,7 @@
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const sfx = kind => { if (window.SPACECO_SFX) window.SPACECO_SFX.play(kind); };
 const SAVE = 'spaceco_v1';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -139,7 +140,7 @@ function dispatch(oid, sid) {
   if (s.hp < st.hullMax * .3) return toast('Loď je příliš poškozená – oprav ji', 'bad');
   const fuel = fuelCost(p, st);
   if (S.money < fuel) return toast('Nemáš na palivo ' + money(fuel), 'bad');
-  S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
+  sfx('dispatch'); S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
   const t = travelMs(p, st), now = Date.now();
   s.m = {p: o.p, items: o.items, reward: o.reward, tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
     encOut: Math.random() < pEnc(p) ? enemyFor(p.d) : null, encBack: Math.random() < pEnc(p) ? enemyFor(p.d) : null, outDone: false};
@@ -155,12 +156,13 @@ function tickShips() {
       m.outDone = true; ch = true; let lost = false;
       if (m.encOut) {
         const r = simCombat(st, s.hp, m.encOut);
-        if (r.win) { s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encOut.bounty; S.stats.kills++;
+        if (r.win) { sfx('combatWin'); s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encOut.bounty; S.stats.kills++;
           log(`<b>${shipName(s)}</b> porazila: ${m.encOut.n} (+${money(m.encOut.bounty)})`); toast(`Souboj vyhrán: ${m.encOut.n} +${money(m.encOut.bounty)}`, 'ok'); }
-        else { s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); lost = true;
+        else { sfx('combatFail'); s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); lost = true;
           log(`<b>${shipName(s)}</b> prohrála souboj (${m.encOut.n}) – náklad ztracen`); toast(`${shipName(s)}: napadena! Náklad ztracen`, 'bad'); }
       }
       if (!lost) {
+        sfx('delivery');
         S.money += m.reward; S.tokens += m.tok; S.stats.delivered++; S.stats.earned += m.reward;
         log(`<b>${p.n}</b>: doručeno ${itemsText(m.items)} → +${money(m.reward)}${m.tok ? ' +' + m.tok + '◈' : ''}`);
         toast(`${p.n}: +${money(m.reward)}${m.tok ? ' +' + m.tok + ' ◈' : ''}`, 'ok');
@@ -174,7 +176,7 @@ function tickShips() {
           log(`<b>${shipName(s)}</b> cestou zpět porazila: ${m.encBack.n} (+${money(m.encBack.bounty)})`); }
         else { s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); log(`<b>${shipName(s)}</b> byla cestou zpět těžce poškozena`); }
       }
-      s.m = null; toast(shipName(s) + ' je zpět v hangáru');
+      s.m = null; sfx('return'); toast(shipName(s) + ' je zpět v hangáru');
     }
   }
   return ch;
@@ -182,7 +184,7 @@ function tickShips() {
 function tickPrint() {
   let ch = false; const now = Date.now();
   for (const pr of S.printers) if (pr.job && now >= pr.job.t1) {
-    invAdd(pr.job.item, pr.job.qty); toast(`Vytištěno: ${pr.job.qty}× ${ITEMS[pr.job.item].n}`, 'ok');
+    invAdd(pr.job.item, pr.job.qty); sfx('complete'); toast(`Vytištěno: ${pr.job.qty}× ${ITEMS[pr.job.item].n}`, 'ok');
     log(`3D tisk dokončen: <b>${pr.job.qty}× ${ITEMS[pr.job.item].n}</b>`); pr.job = null; ch = true;
   }
   return ch;
@@ -407,24 +409,24 @@ const ACT = {
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s),
   repair: d => { const s = S.ships.find(x => x.id === +d.id), st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
-    if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; toast('Loď opravena', 'ok'); render(); },
-  craft: d => { const r = RECIPES[d.id], n = +d.n; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
+    if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
+  craft: d => { const r = RECIPES[d.id], n = +d.n; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },
   print: d => { const n = +d.n, c = printCost(d.id, n), pr = S.printers.find(p => !p.job);
     if (!pr) return toast('Všechny tiskárny jsou obsazené', 'bad'); if (S.money < c) return toast('Nemáš ' + money(c), 'bad');
-    S.money -= c; const now = Date.now(); pr.job = {item: d.id, qty: n, t0: now, t1: now + printTime(d.id, n)}; toast('Tisk zahájen', 'ok'); render(); },
+    S.money -= c; const now = Date.now(); pr.job = {item: d.id, qty: n, t0: now, t1: now + printTime(d.id, n)}; sfx('print'); toast('Tisk zahájen', 'ok'); render(); },
   finishPrint: d => { const pr = S.printers[+d.i], c = +d.c; if (!pr || !pr.job) return; if (S.tokens < c) return toast('Chybí tokeny ◈', 'bad');
     S.tokens -= c; pr.job.t1 = Date.now(); tickPrint(); render(); },
-  pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; toast('Tiskárny zrychleny', 'ok'); render(); },
+  pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; sfx('upgrade'); toast('Tiskárny zrychleny', 'ok'); render(); },
   buyShip: d => { const b = SHIPS[+d.mk - 1]; if (!b.price) return; if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
-    S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++)); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
+    S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
   upgrade: d => { const s = S.ships.find(x => x.id === ui.fleet); if (!s || s.m) return; const k = d.k, lvl = s.up[k]; if (lvl >= UPG_MAX) return;
     const need = upMats(k, lvl + 1), c = upMoney(s, lvl + 1); if (!hasAll(need) || S.money < c) return toast('Chybí materiál nebo peníze', 'bad');
-    const before = stats(s).hullMax; takeAll(need); S.money -= c; s.up[k]++; s.hp += stats(s).hullMax - before; toast(UPG[k].n + ' → úroveň ' + s.up[k], 'ok'); render(); },
-  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); render(); },
-  sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
+    const before = stats(s).hullMax; takeAll(need); S.money -= c; s.up[k]++; sfx('upgrade'); s.hp += stats(s).hullMax - before; toast(UPG[k].n + ' → úroveň ' + s.up[k], 'ok'); render(); },
+  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
+  sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
   tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.slot ? slotCost() : t.cost;
     if (t.slot && S.printers.length >= 4) return; if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
-    S.tokens -= c; if (t.slot) S.printers.push({job: null}); else for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
+    S.tokens -= c; sfx('purchase'); if (t.slot) S.printers.push({job: null}); else for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
   mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m) return;
     Mining.start(stats(s), shipName(s), (haul, tok) => {
       let n = 0, parts = [];

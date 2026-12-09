@@ -162,3 +162,7 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 /* Zvukový přepínač v těžebním HUD */
 #soundbtn{pointer-events:auto;flex:none;border:1px solid #444;color:#fff;padding:7px 9px;font-size:9px;letter-spacing:.08em}
 #soundbtn[aria-pressed="false"]{color:var(--dim);border-color:#333}
+/* Hlavní přepínač zvukových efektů */
+.sfx-toggle{flex:none;width:34px;height:34px;border:1px solid #444;color:var(--dim);font-size:15px;line-height:1;background:#080808}
+.sfx-toggle[aria-pressed="true"]{color:var(--or);border-color:var(--or)}
+#soundbtn,#sfxToggle{transition:color .18s ease,border-color .18s ease,background-color .18s ease}

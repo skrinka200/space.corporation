@@ -8,7 +8,7 @@ const Mining = (() => {
   const rnd = (a, b) => a + Math.random() * (b - a);
   const $ = s => document.querySelector(s);
   // Syntetické zvuky přes Web Audio; první uživatelský vstup audio odemkne.
-  let audioCtx = null, soundOn = true, lastLaserSfx = 0, lastCollectSfx = 0;
+  let audioCtx = null, soundOn = (() => { try { return localStorage.getItem('spaceco-sfx') !== 'off'; } catch (_) { return true; } })(), lastLaserSfx = 0, lastCollectSfx = 0;
   function playSfx(kind) {
     if (!soundOn) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -17,10 +17,16 @@ const Mining = (() => {
       if (!audioCtx) audioCtx = new AC();
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const presets = {
-        ui: [520, 760, .045, .025, 'sine'], start: [180, 520, .22, .055, 'triangle'],
-        stop: [480, 210, .18, .045, 'triangle'], laser: [190, 125, .11, .018, 'sawtooth'],
-        collect: [620, 920, .12, .045, 'sine'], rare: [720, 1420, .34, .065, 'sine'],
-        blocked: [230, 150, .16, .035, 'square'], break: [260, 70, .2, .045, 'triangle'], on: [440, 880, .14, .045, 'sine']
+        ui: [520, 760, .06, .07, 'sine'], start: [180, 520, .22, .12, 'triangle'],
+        stop: [480, 210, .18, .09, 'triangle'], laser: [190, 125, .11, .07, 'sawtooth'],
+        collect: [620, 920, .12, .10, 'sine'], rare: [720, 1420, .34, .15, 'sine'],
+        blocked: [230, 150, .16, .08, 'square'], break: [260, 70, .2, .10, 'triangle'], on: [440, 880, .14, .10, 'sine'],
+        dispatch: [320, 620, .2, .10, 'triangle'], delivery: [660, 990, .28, .12, 'sine'],
+        purchase: [440, 660, .16, .09, 'triangle'], craft: [300, 540, .18, .09, 'triangle'],
+        print: [260, 430, .2, .09, 'sine'], complete: [560, 880, .24, .12, 'sine'],
+        repair: [340, 560, .2, .08, 'triangle'], upgrade: [380, 760, .24, .10, 'sine'],
+        sale: [720, 520, .16, .08, 'sine'], combatWin: [420, 820, .24, .10, 'triangle'],
+        combatFail: [240, 110, .28, .09, 'triangle'], return: [500, 700, .18, .08, 'sine']
       };
       const [from, to, dur, vol, wave] = presets[kind] || presets.ui;
       const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -32,10 +38,20 @@ const Mining = (() => {
     } catch (_) { /* Chyba zvukového zařízení nesmí zastavit hru. */ }
   }
   function updateSoundButton() {
-    const b = $('#soundbtn'); if (!b) return;
-    b.textContent = soundOn ? 'SFX ON' : 'SFX OFF';
-    b.setAttribute('aria-pressed', String(soundOn));
-    b.title = soundOn ? 'Vypnout zvukové efekty' : 'Zapnout zvukové efekty';
+    const mineButton = $('#soundbtn'), mainButton = $('#sfxToggle');
+    for (const b of [mineButton, mainButton]) {
+      if (!b) continue;
+      if (b === mainButton) b.textContent = soundOn ? '🔊' : '🔇';
+      else b.textContent = soundOn ? 'SFX ON' : 'SFX OFF';
+      b.setAttribute('aria-pressed', String(soundOn));
+      b.title = soundOn ? 'Vypnout zvukové efekty' : 'Zapnout zvukové efekty';
+    }
+  }
+  function toggleSfx() {
+    soundOn = !soundOn;
+    try { localStorage.setItem('spaceco-sfx', soundOn ? 'on' : 'off'); } catch (_) {}
+    updateSoundButton();
+    if (soundOn) playSfx('on');
   }
 
   function haulWeight() {
@@ -289,9 +305,10 @@ const Mining = (() => {
 
   // ovládání
   function bind() {
-    const jz = $('#joyzone'), lb = $('#lasbtn');    $('#soundbtn').addEventListener('click', () => { soundOn = !soundOn; updateSoundButton(); if (soundOn) playSfx('on'); });
+    const jz = $('#joyzone'), lb = $('#lasbtn');
+    for (const b of [$('#soundbtn'), $('#sfxToggle')]) if (b) b.addEventListener('click', toggleSfx);
     updateSoundButton();
-    document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !['soundbtn', 'lasbtn', 'mBack'].includes(b.id)) playSfx('ui'); }, true);
+    window.SPACECO_SFX = {play: playSfx, toggle: toggleSfx, get enabled() { return soundOn; }};
     jz.addEventListener('pointerdown', e => {
       if (joy.on) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY;
       jz.setPointerCapture(e.pointerId); e.preventDefault();

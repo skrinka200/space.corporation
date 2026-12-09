@@ -2,37 +2,79 @@
 const ITEMS = {
   // rudy (k)=kód ikony, v=základní cena $, w=váha kg, r=vzácnost (ovlivňuje dobu tisku)
   stone:    {n:'Kámen',    k:'ST', c:'#9aa0a6', v:6,    w:2.5, r:1, t:'ruda'},
+  coal:     {n:'Uhlí',     k:'UH', c:'#8a7f78', v:10,   w:2.5, r:1, t:'ruda'},
+  ice:      {n:'Led',      k:'LD', c:'#bfefff', v:12,   w:2,   r:1, t:'ruda'},
   iron:     {n:'Železo',   k:'FE', c:'#c7ccd4', v:14,   w:3,   r:1, t:'ruda'},
+  copper:   {n:'Měď',      k:'CU', c:'#ff9b5e', v:22,   w:3,   r:2, t:'ruda'},
+  aluminum: {n:'Hliník',   k:'AL', c:'#b8d4e8', v:28,   w:1.5, r:2, t:'ruda'},
+  silicon:  {n:'Křemík',   k:'SI', c:'#d6d0c0', v:38,   w:2,   r:2, t:'ruda'},
   titanium: {n:'Titan',    k:'TI', c:'#6fc3ff', v:55,   w:2,   r:3, t:'ruda'},
-  gold:     {n:'Zlato',    k:'AU', c:'#ffd04a', v:110,  w:6,   r:4, t:'ruda'},
+  lithium:  {n:'Lithium',  k:'LI', c:'#ffb0c8', v:70,   w:1,   r:3, t:'ruda'},
   obsidian: {n:'Obsidián', k:'OB', c:'#a45cff', v:80,   w:3.5, r:4, t:'ruda'},
+  gold:     {n:'Zlato',    k:'AU', c:'#ffd04a', v:110,  w:6,   r:4, t:'ruda'},
+  platinum: {n:'Platina',  k:'PT', c:'#e4e8ff', v:190,  w:5,   r:5, t:'ruda'},
   diamond:  {n:'Diamant',  k:'DI', c:'#5ff2ff', v:280,  w:1.5, r:6, t:'ruda'},
+  uranium:  {n:'Uran',     k:'UR', c:'#9dff3a', v:380,  w:4,   r:7, t:'ruda'},
+  helium3:  {n:'Hélium-3', k:'HE', c:'#8affd9', v:520,  w:0.4, r:8, t:'ruda'},
   ropadium: {n:'Ropadium', k:'RP', c:'#ff3d6e', v:700,  w:0.5, r:9, t:'ruda'},
   // vyrobené
+  water:    {n:'Voda',      k:'VO', c:'#4da3ff', v:18,   w:1,   r:1, t:'výrobek'},
+  food:     {n:'Jídlo',     k:'JD', c:'#ffe28a', v:16,   w:0.5, r:1, t:'výrobek'},
+  fuel:     {n:'Palivo',    k:'PA', c:'#c6ff4d', v:32,   w:1.5, r:2, t:'výrobek'},
   iron_plate:{n:'Železný plát', k:'PL', c:'#e6e9ee', v:40,  w:4,   r:2, t:'výrobek'},
+  steel:    {n:'Ocel',      k:'OC', c:'#aab3c2', v:45,   w:3.5, r:2, t:'výrobek'},
   cable:    {n:'Kabel',     k:'KB', c:'#ffb36b', v:34,   w:0.5, r:2, t:'výrobek'},
+  chip:     {n:'Čip',       k:'CP', c:'#6bffb0', v:85,   w:0.3, r:3, t:'výrobek'},
+  alloy:    {n:'Lehká slitina', k:'SL', c:'#9fe3d0', v:78, w:1.5, r:3, t:'výrobek'},
+  medkit:   {n:'Lékárnička', k:'LK', c:'#ff5a5a', v:130,  w:0.5, r:3, t:'výrobek'},
   battery:  {n:'Baterka',   k:'BT', c:'#7dff8a', v:160,  w:1,   r:3, t:'výrobek'},
   tool:     {n:'Nářadí',    k:'NR', c:'#ffffff', v:190,  w:2.5, r:3, t:'výrobek'},
-  food:     {n:'Jídlo',     k:'JD', c:'#ffe28a', v:16,   w:0.5, r:1, t:'výrobek'},
+  solar:    {n:'Solární panel', k:'SP', c:'#6b8cff', v:280, w:2, r:4, t:'výrobek'},
+  li_battery:{n:'Li-baterie', k:'LB', c:'#ff6bb5', v:320, w:1,   r:5, t:'výrobek'},
+  jewel:    {n:'Šperk',     k:'SK', c:'#ffe6a8', v:560,  w:0.3, r:6, t:'výrobek'},
+  fuel_rod: {n:'Uranový článek', k:'UC', c:'#b8ff4d', v:640, w:3, r:7, t:'výrobek'},
+  cpu:      {n:'Procesor',  k:'PR', c:'#00e0a0', v:780,  w:0.3, r:6, t:'výrobek'},
+  // stroje
   drill:    {n:'Vrták',     k:'VR', c:'#ff8a3d', v:420,  w:12,  r:5, t:'stroj'},
   generator:{n:'Generátor', k:'GN', c:'#ffd400', v:780,  w:16,  r:6, t:'stroj'},
+  mlaser:   {n:'Těžební laser', k:'TL', c:'#ff7a3d', v:1050, w:8, r:6, t:'stroj'},
+  hydro:    {n:'Hydroponie', k:'HY', c:'#5dff6a', v:1100, w:15,  r:6, t:'stroj'},
   reactor:  {n:'Fúzní reaktor',k:'RX', c:'#ff5a00', v:1150, w:20, r:8, t:'stroj'},
+  shield:   {n:'Štítový generátor', k:'SG', c:'#5aa8ff', v:1200, w:10, r:7, t:'stroj'},
+  robot:    {n:'Robot',     k:'RB', c:'#d0d0ff', v:1350, w:14,  r:7, t:'stroj'},
+  warp:     {n:'Warp cívka', k:'WC', c:'#c06bff', v:2400, w:18,  r:9, t:'stroj'},
   qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné', noPrint:true}
 };
 
 const RECIPES = {
+  water:     {out:3, in:{ice:3}},
+  food:      {out:2, in:{stone:2, iron:1}},
+  fuel:      {out:2, in:{coal:2, ice:2}},
   iron_plate:{out:1, in:{iron:2}},
+  steel:     {out:2, in:{iron:3, coal:2}},
   cable:     {out:4, in:{gold:1, stone:1}},
+  chip:      {out:2, in:{silicon:2, copper:2}},
+  alloy:     {out:2, in:{aluminum:2, titanium:1}},
+  medkit:    {out:1, in:{food:2, aluminum:1, cable:1}},
   battery:   {out:1, in:{iron_plate:1, cable:2, stone:1}},
   tool:      {out:1, in:{iron_plate:2, titanium:1}},
-  food:      {out:2, in:{stone:2, iron:1}},
+  solar:     {out:1, in:{silicon:3, aluminum:2, cable:1}},
+  li_battery:{out:1, in:{lithium:2, aluminum:1, cable:2}},
+  jewel:     {out:1, in:{gold:2, platinum:1}},
+  fuel_rod:  {out:2, in:{uranium:2, steel:2, lithium:1}},
+  cpu:       {out:1, in:{chip:3, platinum:1, gold:1}},
   drill:     {out:1, in:{iron_plate:3, cable:2, battery:1}},
   generator: {out:1, in:{iron_plate:4, battery:2, cable:3, titanium:1}},
-  reactor:   {out:1, in:{titanium:3, battery:2, cable:4, diamond:1}}
+  mlaser:    {out:1, in:{chip:2, platinum:1, li_battery:1, steel:2}},
+  hydro:     {out:1, in:{water:4, solar:2, steel:3, chip:1}},
+  reactor:   {out:1, in:{titanium:3, battery:2, cable:4, diamond:1}},
+  shield:    {out:1, in:{chip:2, alloy:3, battery:2, lithium:2}},
+  robot:     {out:1, in:{chip:4, steel:4, battery:2, tool:1}},
+  warp:      {out:1, in:{helium3:2, platinum:2, chip:3, alloy:2}}
 };
 
 // co lze koupit na trhu za $
-const MARKET = ['stone','iron','titanium','gold','obsidian','diamond'];
+const MARKET = ['stone','coal','ice','iron','copper','aluminum','silicon','titanium','lithium','obsidian','gold','platinum','diamond'];
 
 // co lze koupit za vzácné tokeny
 const TOKEN_SHOP = [
@@ -40,6 +82,9 @@ const TOKEN_SHOP = [
   {id:'t_rop',   n:'Ropadium ×3',      d:'Nejsilnější a nejlehčí ruda.',  cost:4, give:{ropadium:3}},
   {id:'t_dia',   n:'Diamant ×10',      d:'Svazek čistých diamantů.',      cost:3, give:{diamond:10}},
   {id:'t_reac',  n:'Fúzní reaktor ×1', d:'Hotový stroj, bez craftění.',   cost:5, give:{reactor:1}},
+  {id:'t_he3',   n:'Hélium-3 ×4',      d:'Palivo pro warp cívky.',         cost:4, give:{helium3:4}},
+  {id:'t_urn',   n:'Uran ×6',          d:'Radioaktivní svazek.',          cost:3, give:{uranium:6}},
+  {id:'t_warp',  n:'Warp cívka ×1',    d:'Hotový stroj nejvyšší třídy.',  cost:7, give:{warp:1}},
   {id:'t_slot',  n:'3D tiskárna – další slot', d:'Tiskni více věcí najednou.', cost:null, slot:true}
 ];
 
@@ -59,13 +104,13 @@ const SHIPS = [
 // upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
 const UPG = {
   eng:   {n:'Motor',   d:'+12 % rychlost, −7 % palivo / úroveň',
-          mats:[{iron_plate:4,battery:1},{iron_plate:6,battery:2,titanium:2},{generator:1,titanium:6},{generator:2,gold:6},{reactor:1,diamond:2}]},
+          mats:[{iron_plate:4,battery:1},{iron_plate:6,battery:2,titanium:2},{generator:1,titanium:6,fuel:4},{generator:2,gold:6,li_battery:2},{reactor:1,diamond:2,fuel_rod:2}]},
   cargo: {n:'Nákladní prostor', d:'+15 % nosnost / úroveň',
-          mats:[{iron_plate:5},{iron_plate:8,tool:1},{titanium:8,tool:2},{drill:1,titanium:10},{drill:2,titanium:12}]},
+          mats:[{iron_plate:5},{iron_plate:8,tool:1},{titanium:8,tool:2,steel:4},{drill:1,titanium:10,alloy:4},{drill:2,titanium:12,robot:1}]},
   armor: {n:'Pancíř',  d:'+12 % trup, +2 odolnost / úroveň',
-          mats:[{iron_plate:6},{iron_plate:10,titanium:3},{titanium:8,obsidian:4},{titanium:12,obsidian:8,tool:2},{obsidian:15,diamond:3}]},
+          mats:[{iron_plate:6},{iron_plate:10,titanium:3},{titanium:8,obsidian:4,steel:6},{titanium:12,obsidian:8,tool:2,alloy:6},{obsidian:15,diamond:3,shield:1}]},
   weap:  {n:'Zbraně',  d:'+15 % útok / úroveň',
-          mats:[{iron_plate:4,battery:1},{battery:3,cable:6,titanium:2},{generator:1,obsidian:4},{generator:2,diamond:2,obsidian:6},{reactor:1,diamond:4}]}
+          mats:[{iron_plate:4,battery:1},{battery:3,cable:6,titanium:2},{generator:1,obsidian:4,chip:4},{generator:2,diamond:2,obsidian:6,cpu:1},{reactor:1,diamond:4,uranium:3}]}
 };
 const UPG_MAX = 5;
 
@@ -80,43 +125,56 @@ const ENEMIES = [
 
 // planety: r = vzdálenost od základny, d = nebezpečí 0–5
 const PLANETS = [
-  {id:0, n:'AURELIA',      sp:'Člověk',     r:1.0,  a:20,  d:0, c:'#9ec9ff', wants:['stone','iron','food','iron_plate']},
-  {id:1, n:'KEPLER PRIME', sp:'Člověk',     r:1.6,  a:110, d:0, c:'#9ec9ff', wants:['food','iron_plate','cable','tool']},
-  {id:2, n:'ZYX-9',        sp:'Zorgové',    r:2.1,  a:200, d:0, c:'#8dff7a', wants:['iron','titanium','battery']},
-  {id:3, n:'NOVÁ PRAHA',   sp:'Člověk',     r:2.6,  a:300, d:0, c:'#9ec9ff', wants:['food','tool','battery','iron']},
-  {id:4, n:'VORLAX',       sp:'Vorlaxané',  r:3.2,  a:55,  d:1, c:'#ff9bd6', wants:['titanium','gold','cable']},
-  {id:5, n:'HELIOS PORT',  sp:'Člověk',     r:3.7,  a:160, d:1, c:'#9ec9ff', wants:['drill','generator','iron_plate','food']},
-  {id:6, n:'QUOR',         sp:'Quorijci',   r:4.2,  a:245, d:1, c:'#ffcf6b', wants:['obsidian','battery','tool']},
-  {id:7, n:'MIRA',         sp:'Lumijci',    r:4.7,  a:340, d:1, c:'#fff27a', wants:['gold','cable','diamond']},
-  {id:8, n:'KRYOS',        sp:'Kryosané',   r:5.2,  a:85,  d:2, c:'#7ae7ff', wants:['titanium','generator','tool']},
-  {id:9, n:'TERRA NOVA',   sp:'Člověk',     r:5.7,  a:190, d:2, c:'#9ec9ff', wants:['food','drill','generator']},
-  {id:10,n:'THARN',        sp:'Tharnové',   r:6.2,  a:275, d:2, c:'#ff6b4a', wants:['obsidian','drill','battery']},
-  {id:11,n:'ODIN STATION', sp:'Člověk',     r:6.7,  a:15,  d:2, c:'#9ec9ff', wants:['tool','generator','iron_plate']},
-  {id:12,n:'SYL',          sp:'Sylfidi',    r:7.2,  a:130, d:3, c:'#c59bff', wants:['diamond','gold','cable']},
-  {id:13,n:'BRAXIS',       sp:'Braxové',    r:7.7,  a:225, d:3, c:'#ff8a3d', wants:['obsidian','reactor','drill']},
-  {id:14,n:'ELYSIUM',      sp:'Člověk',     r:8.2,  a:320, d:3, c:'#9ec9ff', wants:['food','battery','generator']},
-  {id:15,n:'NYX-3',        sp:'Nyxové',     r:8.7,  a:70,  d:3, c:'#9a7bff', wants:['titanium','diamond','generator']},
-  {id:16,n:'OMEGA PRIME',  sp:'Člověk',     r:9.3,  a:170, d:4, c:'#9ec9ff', wants:['generator','reactor','tool']},
-  {id:17,n:'VEGA-K',       sp:'Vegané',     r:9.8,  a:255, d:4, c:'#7affc4', wants:['ropadium','diamond']},
-  {id:18,n:'UR-LUMA',      sp:'Urlumové',   r:10.4, a:35,  d:4, c:'#ffe27a', wants:['ropadium','reactor','obsidian']},
-  {id:19,n:'SHADE',        sp:'Stínové',    r:10.9, a:145, d:5, c:'#b0b0c8', wants:['ropadium','reactor','diamond']},
-  {id:20,n:'ZENITH',       sp:'Člověk',     r:11.5, a:300, d:5, c:'#9ec9ff', wants:['reactor','generator','ropadium']},
-  {id:21,n:'HORIZON',      sp:'Horizontci', r:12.0, a:215, d:5, c:'#ff3d6e', wants:['ropadium','reactor','diamond']}
+  {id:0, n:'AURELIA',      sp:'Člověk',     r:1.0,  a:20,  d:0, c:'#9ec9ff', wants:['stone','iron','food','iron_plate','coal','water','copper']},
+  {id:1, n:'KEPLER PRIME', sp:'Člověk',     r:1.6,  a:110, d:0, c:'#9ec9ff', wants:['food','iron_plate','cable','tool','medkit','water','steel']},
+  {id:2, n:'ZYX-9',        sp:'Zorgové',    r:2.1,  a:200, d:0, c:'#8dff7a', wants:['iron','titanium','battery','copper','aluminum','solar']},
+  {id:3, n:'NOVÁ PRAHA',   sp:'Člověk',     r:2.6,  a:300, d:0, c:'#9ec9ff', wants:['food','tool','battery','iron','water','medkit','steel','solar']},
+  {id:4, n:'VORLAX',       sp:'Vorlaxané',  r:3.2,  a:55,  d:1, c:'#ff9bd6', wants:['titanium','gold','cable','lithium','jewel']},
+  {id:5, n:'HELIOS PORT',  sp:'Člověk',     r:3.7,  a:160, d:1, c:'#9ec9ff', wants:['drill','generator','iron_plate','food','steel','robot','fuel']},
+  {id:6, n:'QUOR',         sp:'Quorijci',   r:4.2,  a:245, d:1, c:'#ffcf6b', wants:['obsidian','battery','tool','lithium','li_battery','chip']},
+  {id:7, n:'MIRA',         sp:'Lumijci',    r:4.7,  a:340, d:1, c:'#fff27a', wants:['gold','cable','diamond','platinum','jewel','solar']},
+  {id:8, n:'KRYOS',        sp:'Kryosané',   r:5.2,  a:85,  d:2, c:'#7ae7ff', wants:['titanium','generator','tool','ice','fuel','alloy']},
+  {id:9, n:'TERRA NOVA',   sp:'Člověk',     r:5.7,  a:190, d:2, c:'#9ec9ff', wants:['food','drill','generator','water','hydro','medkit']},
+  {id:10,n:'THARN',        sp:'Tharnové',   r:6.2,  a:275, d:2, c:'#ff6b4a', wants:['obsidian','drill','battery','steel','uranium','robot']},
+  {id:11,n:'ODIN STATION', sp:'Člověk',     r:6.7,  a:15,  d:2, c:'#9ec9ff', wants:['tool','generator','iron_plate','steel','chip','robot']},
+  {id:12,n:'SYL',          sp:'Sylfidi',    r:7.2,  a:130, d:3, c:'#c59bff', wants:['diamond','gold','cable','platinum','jewel','cpu']},
+  {id:13,n:'BRAXIS',       sp:'Braxové',    r:7.7,  a:225, d:3, c:'#ff8a3d', wants:['obsidian','reactor','drill','uranium','shield','mlaser']},
+  {id:14,n:'ELYSIUM',      sp:'Člověk',     r:8.2,  a:320, d:3, c:'#9ec9ff', wants:['food','battery','generator','solar','hydro','li_battery']},
+  {id:15,n:'NYX-3',        sp:'Nyxové',     r:8.7,  a:70,  d:3, c:'#9a7bff', wants:['titanium','diamond','generator','cpu','platinum','helium3']},
+  {id:16,n:'OMEGA PRIME',  sp:'Člověk',     r:9.3,  a:170, d:4, c:'#9ec9ff', wants:['generator','reactor','tool','shield','cpu','fuel_rod']},
+  {id:17,n:'VEGA-K',       sp:'Vegané',     r:9.8,  a:255, d:4, c:'#7affc4', wants:['ropadium','diamond','helium3','platinum']},
+  {id:18,n:'UR-LUMA',      sp:'Urlumové',   r:10.4, a:35,  d:4, c:'#ffe27a', wants:['ropadium','reactor','obsidian','uranium','helium3']},
+  {id:19,n:'SHADE',        sp:'Stínové',    r:10.9, a:145, d:5, c:'#b0b0c8', wants:['ropadium','reactor','diamond','warp','helium3']},
+  {id:20,n:'ZENITH',       sp:'Člověk',     r:11.5, a:300, d:5, c:'#9ec9ff', wants:['reactor','generator','ropadium','warp','fuel_rod','shield']},
+  {id:21,n:'HORIZON',      sp:'Horizontci', r:12.0, a:215, d:5, c:'#ff3d6e', wants:['ropadium','reactor','diamond','warp','helium3','cpu']}
 ];
 
 // množství v objednávkách [min,max]
 const QTY = {
-  stone:[15,60], iron:[10,45], titanium:[4,20], gold:[3,14], obsidian:[3,14], diamond:[1,6], ropadium:[1,3],
-  iron_plate:[4,20], cable:[6,30], battery:[2,10], tool:[2,8], food:[8,40], drill:[1,4], generator:[1,3], reactor:[1,2]
+  stone:[15,60], coal:[12,50], ice:[12,50], iron:[10,45], copper:[8,36], aluminum:[8,32], silicon:[6,28],
+  titanium:[4,20], lithium:[4,16], obsidian:[3,14], gold:[3,14], platinum:[2,10], diamond:[1,6],
+  uranium:[1,5], helium3:[1,4], ropadium:[1,3],
+  water:[10,45], food:[8,40], fuel:[8,30], iron_plate:[4,20], steel:[6,26], cable:[6,30], chip:[4,18], alloy:[4,16],
+  medkit:[3,14], battery:[2,10], tool:[2,8], solar:[2,8], li_battery:[2,8], jewel:[1,5], fuel_rod:[2,8], cpu:[1,5],
+  drill:[1,4], generator:[1,3], mlaser:[1,3], hydro:[1,3], reactor:[1,2], shield:[1,3], robot:[1,3], warp:[1,2]
 };
 
 // asteroidy při těžbě
 const ROCKS = [
-  {id:'stone',    wt:30, hard:1.0, k:0.30, sz:[28,60]},
-  {id:'iron',     wt:28, hard:1.2, k:0.26, sz:[26,56]},
-  {id:'titanium', wt:14, hard:2.0, k:0.16, sz:[24,50]},
-  {id:'gold',     wt:10, hard:2.2, k:0.10, sz:[22,44]},
-  {id:'obsidian', wt:9,  hard:2.6, k:0.11, sz:[22,46]},
-  {id:'diamond',  wt:5,  hard:4.0, k:0.08, sz:[18,34]},
-  {id:'ropadium', wt:1.5,hard:8.0, k:0.06, sz:[16,28]}
+  {id:'stone',    wt:24, hard:1.0, k:0.30, sz:[28,60]},
+  {id:'coal',     wt:14, hard:1.0, k:0.28, sz:[26,54]},
+  {id:'ice',      wt:12, hard:0.8, k:0.28, sz:[26,54]},
+  {id:'iron',     wt:22, hard:1.2, k:0.26, sz:[26,56]},
+  {id:'copper',   wt:18, hard:1.4, k:0.24, sz:[24,52]},
+  {id:'aluminum', wt:14, hard:1.5, k:0.22, sz:[24,50]},
+  {id:'silicon',  wt:10, hard:1.7, k:0.20, sz:[22,48]},
+  {id:'titanium', wt:12, hard:2.0, k:0.16, sz:[24,50]},
+  {id:'lithium',  wt:7,  hard:2.0, k:0.14, sz:[22,44]},
+  {id:'gold',     wt:14, hard:2.2, k:0.10, sz:[22,44]},
+  {id:'obsidian', wt:10, hard:2.6, k:0.11, sz:[22,46]},
+  {id:'platinum', wt:5,  hard:3.2, k:0.09, sz:[20,38]},
+  {id:'diamond',  wt:8,  hard:4.0, k:0.08, sz:[18,34]},
+  {id:'uranium',  wt:3,  hard:5.0, k:0.07, sz:[18,32]},
+  {id:'helium3',  wt:2,  hard:6.0, k:0.07, sz:[16,30]},
+  {id:'ropadium', wt:2.4,hard:8.0, k:0.06, sz:[16,28]}
 ];

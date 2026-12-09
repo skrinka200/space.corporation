@@ -283,8 +283,8 @@ function orderModal(oid) {
 SCREENS.mine = v => {
   let h = `<div class="hd"><div><h1>Těžba</h1><div class="sub">VOLNÝ LET · JOYSTICK + LASER</div></div><span class="tag">RUDY</span></div>
     <div class="card dim"><div class="log"><div><b>Levý palec</b> – joystick, loď se řídí táhnutím.</div><div><b>TĚŽIT</b> – drž u asteroidu (laser míří na nejbližší).</div>
-    <div>Rudy: ${Object.keys(ITEMS).slice(0, 7).map(k => `<span style="color:${ITEMS[k].c}">${ITEMS[k].n}</span>`).join(' · ')}</div>
-    <div>Zlato, diamant a hlavně <b>ropadium</b> jsou vzácné – hledej je na radaru. Ropadium má šanci dát token ◈.</div></div></div><div class="sec">Vyber loď</div>`;
+    <div>Rudy: ${Object.keys(ITEMS).filter(k => ITEMS[k].t === 'ruda').map(k => `<span style="color:${ITEMS[k].c}">${ITEMS[k].n}</span>`).join(' · ')}</div>
+    <div>Platina, diamant, uran, hélium-3 a hlavně <b>ropadium</b> jsou vzácné – hledej je na radaru. Ropadium má šanci dát token ◈.</div></div></div><div class="sec">Vyber loď</div>`;
   const idle = S.ships.filter(s => !s.m);
   if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě s objednávkou.</div>`;
   for (const s of idle) {
@@ -300,8 +300,10 @@ SCREENS.work = v => {
   let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · 3D TISK</div></div><span class="tag">${busy}/${S.printers.length} TISK</span></div>
     <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'print' ? 'on' : ''}" data-act="tab" data-k="work" data-v="print">3D tiskárny</button></div>`;
   if (ui.work === 'craft') {
+    let lastT = '';
     for (const id of Object.keys(RECIPES)) {
       const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k])));
+      if (it.t !== lastT) { lastT = it.t; h += `<div class="sec">${it.t}</div>`; }
       h += `<div class="card ${can ? '' : 'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="row sp"><div class="big">${it.n.toUpperCase()}</div><span class="mut" style="font-size:10px">máš ${inv(id)}</span></div>
         <div class="sub">VÝSTUP ${r.out}× · ${it.t} · ${money(it.v)}/ks</div></div></div>
         <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<div class="btns" style="flex:none"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
@@ -319,8 +321,10 @@ SCREENS.work = v => {
     h += `<div class="card dim"><div class="row sp"><div><h2>Rychlost tisku</h2><div class="sub">ÚROVEŇ ${S.pspd}/5 · −10 % času / úroveň</div></div>
       <button class="btn sm ${S.pspd < 5 && S.money >= pspdCost() ? 'or' : 'off'}" data-act="pspd">${S.pspd < 5 ? 'Upgrade ' + money(pspdCost()) : 'MAX'}</button></div></div>`;
     h += `<div class="sec">Tisk věcí · cena 1.6× hodnota</div>`;
+    let lastP = '';
     for (const id of Object.keys(ITEMS)) {
       const it = ITEMS[id]; if (it.noPrint) continue;
+      if (it.t !== lastP) { lastP = it.t; h += `<div class="sec">${it.t}</div>`; }
       h += `<div class="card"><div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div>
         <div class="sub">VZÁCNOST ${it.r} · ${mmss(printTime(id, 1))}/ks · ${money(printCost(id, 1))}/ks</div></div></div>
         <div class="btns" style="margin-top:8px">${[1, 5, 10].map(n => `<button class="btn sm ${S.money >= printCost(id, n) ? '' : 'off'}" data-act="print" data-id="${id}" data-n="${n}">${n}× · ${money(printCost(id, n))} · ${mmss(printTime(id, n))}</button>`).join('')}</div></div>`;
@@ -378,8 +382,10 @@ SCREENS.inv = v => {
   const ids = Object.keys(ITEMS); let val = 0, wt = 0;
   for (const k of ids) { val += inv(k) * ITEMS[k].v; wt += inv(k) * ITEMS[k].w; }
   let h = `<div class="hd"><div><h1>Sklad</h1><div class="sub">HODNOTA ${money(val)} · ${kg(wt)}</div></div><span class="tag">${ids.filter(k => inv(k)).length}/${ids.length}</span></div><div class="grid">`;
+  let lastI = '';
   for (const k of ids) {
     const it = ITEMS[k], n = inv(k);
+    if (it.t !== lastI) { lastI = it.t; h += `<div class="sec" style="grid-column:1/-1">${it.t}</div>`; }
     h += `<div class="cell ${n ? '' : 'zero'}"><div class="row">${icon(k, true)}<div class="grow"><div class="nm">${it.n.toUpperCase()}</div><div class="mut" style="font-size:9px">${it.t} · ${it.w} kg</div></div></div>
       <div class="row sp"><div class="ct">${n}</div><div class="mut" style="font-size:10px">${it.v ? money(sellPrice(k)) + '/ks' : '—'}</div></div>
       ${n && it.v ? `<div class="btns"><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="1">Prodat 1</button><button class="btn sm ghost" data-act="sell" data-id="${k}" data-n="${n}">Vše</button></div>` : ''}</div>`;

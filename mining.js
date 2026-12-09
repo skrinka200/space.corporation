@@ -1,0 +1,277 @@
+/* SPACE.CO – těžba ve vesmíru (ovládání lodi joystickem) */
+const Mining = (() => {
+  const WORLD = 3600;
+  let cv, ctx, W = 0, H = 0, dpr = 1, running = false, raf = 0, last = 0;
+  let ship, st, haul, cb, ast = [], stars = [], sparks = [], pops = [];
+  let keys = {}, laser = false, joy = {on:false, id:null, ox:0, oy:0, x:0, y:0};
+  let msg = '', msgT = 0, tAcc = 0, tokens = 0, cam = {x:0, y:0};
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const $ = s => document.querySelector(s);
+
+  function haulWeight() {
+    let w = 0;
+    for (const k in haul) w += haul[k] * ITEMS[k].w;
+    return w;
+  }
+  function say(t) { msg = t; msgT = 2.5; $('#mMsg').textContent = t; }
+
+  function pickRock() {
+    const tot = ROCKS.reduce((a, r) => a + r.wt, 0);
+    let x = Math.random() * tot;
+    for (const r of ROCKS) { if ((x -= r.wt) <= 0) return r; }
+    return ROCKS[0];
+  }
+  function spawnRock(nearShip) {
+    const r = pickRock();
+    const size = rnd(r.sz[0], r.sz[1]);
+    let x, y, tries = 0;
+    do {
+      x = rnd(80, WORLD - 80); y = rnd(80, WORLD - 80); tries++;
+    } while (nearShip && tries < 20 && Math.hypot(x - ship.x, y - ship.y) < 600);
+    const n = 9, v = [];
+    for (let i = 0; i < n; i++) v.push(rnd(.72, 1.1));
+    const tot = Math.max(1, Math.round(size * r.k));
+    return {t: r.id, x, y, s: size, v, rot: rnd(0, 6.28), vr: rnd(-.25, .25),
+      hp: size * 3 * r.hard, max: size * 3 * r.hard, tot, given: 0,
+      dx: rnd(-6, 6), dy: rnd(-6, 6)};
+  }
+
+  function start(stats, name, onExit) {
+    st = stats; cb = onExit; haul = {}; tokens = 0;
+    cv = $('#mc'); ctx = cv.getContext('2d');
+    $('#mine').hidden = false;
+    $('#mShip').textContent = name;
+    resize();
+    ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null};
+    ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
+    stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});
+    sparks = []; pops = []; laser = false; joy.on = false;
+    say('Táhni vlevo = pohyb · drž TĚŽIT u asteroidu');
+    uiHud();
+    running = true; last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+  }
+  function stop() {
+    if (!running) return;
+    running = false; cancelAnimationFrame(raf);
+    $('#mine').hidden = true; laser = false;
+    const h = haul, t = tokens;
+    haul = {}; tokens = 0;
+    cb && cb(h, t);
+  }
+  function resize() {
+    if (!cv) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+  }
+
+  function uiHud() {
+    const w = haulWeight(), cap = st.cap;
+    $('#mFill').style.width = Math.min(100, w / cap * 100) + '%';
+    $('#mCap').textContent = Math.round(w) + ' / ' + Math.round(cap) + ' kg';
+    $('#mHaul').innerHTML = Object.keys(haul).filter(k => haul[k] > 0)
+      .map(k => `<b style="color:${ITEMS[k].c}">${ITEMS[k].k} ${haul[k]}</b>`).join('') +
+      (tokens ? `<b style="color:var(--or)">◈ ${tokens}</b>` : '');
+  }
+
+  function update(dt) {
+    // vstup
+    let ix = 0, iy = 0;
+    if (joy.on) {
+      let dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy);
+      const m = Math.min(1, d / 55);
+      if (d > 4) { ix = dx / d * m; iy = dy / d * m; }
+    }
+    if (keys.ArrowLeft || keys.a) ix -= 1;
+    if (keys.ArrowRight || keys.d) ix += 1;
+    if (keys.ArrowUp || keys.w) iy -= 1;
+    if (keys.ArrowDown || keys.s) iy += 1;
+    const il = Math.hypot(ix, iy); if (il > 1) { ix /= il; iy /= il; }
+    const maxV = 150 + st.spd * 45, acc = 420 + st.spd * 60;
+    ship.vx += ix * acc * dt; ship.vy += iy * acc * dt;
+    const drag = Math.pow(il > .05 ? .92 : .85, dt * 60);
+    ship.vx *= drag; ship.vy *= drag;
+    const sp = Math.hypot(ship.vx, ship.vy);
+    if (sp > maxV) { ship.vx *= maxV / sp; ship.vy *= maxV / sp; }
+    ship.x += ship.vx * dt; ship.y += ship.vy * dt;
+    ship.x = Math.max(20, Math.min(WORLD - 20, ship.x));
+    ship.y = Math.max(20, Math.min(WORLD - 20, ship.y));
+    if (sp > 12) {
+      let ta = Math.atan2(ship.vy, ship.vx), da = ta - ship.a;
+      while (da > Math.PI) da -= 6.283; while (da < -Math.PI) da += 6.283;
+      ship.a += da * Math.min(1, dt * 9);
+    }
+    // asteroidy
+    for (const a of ast) { a.x += a.dx * dt; a.y += a.dy * dt; a.rot += a.vr * dt;
+      if (a.x < 40 || a.x > WORLD - 40) a.dx *= -1; if (a.y < 40 || a.y > WORLD - 40) a.dy *= -1;
+      // kolize s lodí – jemné odrazení
+      const d = Math.hypot(a.x - ship.x, a.y - ship.y), rr = a.s * .85 + 12;
+      if (d < rr && d > 0) { const nx = (ship.x - a.x) / d, ny = (ship.y - a.y) / d;
+        ship.x += nx * (rr - d); ship.y += ny * (rr - d); ship.vx += nx * 40; ship.vy += ny * 40; }
+    }
+    // laser
+    ship.tgt = null;
+    const range = 170 + st.mine * 8;
+    let best = 1e9;
+    for (const a of ast) {
+      const d = Math.hypot(a.x - ship.x, a.y - ship.y) - a.s * .8;
+      if (d < range && d < best) { best = d; ship.tgt = a; }
+    }
+    if (laser && ship.tgt) {
+      const a = ship.tgt, w = haulWeight();
+      if (w + ITEMS[a.t].w > st.cap + 1e-6) {
+        if (msgT <= 0 || msg !== 'NÁKLADNÍ PROSTOR PLNÝ') say('NÁKLADNÍ PROSTOR PLNÝ');
+        msgT = 1;
+      } else {
+        a.hp -= (22 * st.mine) * dt;
+        if (Math.random() < dt * 40) sparks.push({x: a.x + rnd(-a.s * .5, a.s * .5), y: a.y + rnd(-a.s * .5, a.s * .5),
+          vx: rnd(-60, 60), vy: rnd(-60, 60), l: .5, c: ITEMS[a.t].c});
+        const should = Math.min(a.tot, Math.floor(a.tot * (1 - Math.max(0, a.hp) / a.max) + 1e-6));
+        while (a.given < should) {
+          if (haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) break;
+          a.given++; haul[a.t] = (haul[a.t] || 0) + 1;
+          pops.push({x: a.x, y: a.y - a.s, t: '+1 ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
+          uiHud();
+        }
+        if (a.hp <= 0) {
+          // zbytek jednotek dokončit
+          if (a.t === 'ropadium' && Math.random() < .3) { tokens++; say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
+          for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
+          ast[ast.indexOf(a)] = spawnRock(true);
+          ship.tgt = null;
+        }
+      }
+    }
+    for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt; }
+    sparks = sparks.filter(s => s.l > 0);
+    for (const p of pops) { p.y -= 30 * dt; p.l -= dt; }
+    pops = pops.filter(p => p.l > 0);
+    if (msgT > 0) { msgT -= dt; if (msgT <= 0) { msg = ''; $('#mMsg').textContent = ''; } }
+    tAcc += dt; if (tAcc > .25) { tAcc = 0; uiHud(); }
+  }
+
+  function poly(a) {
+    ctx.beginPath();
+    const n = a.v.length;
+    for (let i = 0; i < n; i++) {
+      const ang = a.rot + i / n * 6.283, r = a.s * a.v[i];
+      const x = a.x + Math.cos(ang) * r - cam.x, y = a.y + Math.sin(ang) * r - cam.y;
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function draw(tm) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    cam.x = ship.x - W / 2; cam.y = ship.y - H / 2 - 30;
+    // hvězdy (parallax)
+    for (const s of stars) {
+      const x = ((s.x * W - cam.x * s.z) % W + W) % W, y = ((s.y * H - cam.y * s.z) % H + H) % H;
+      ctx.fillStyle = `rgba(255,255,255,${.25 + s.z * .7})`; ctx.fillRect(x, y, s.s, s.s);
+    }
+    // hranice světa
+    ctx.strokeStyle = 'rgba(255,90,0,.5)'; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+    ctx.strokeRect(-cam.x, -cam.y, WORLD, WORLD); ctx.setLineDash([]);
+    // mřížka
+    ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
+    const g = 200, ox = -((cam.x % g) + g) % g, oy = -((cam.y % g) + g) % g;
+    ctx.beginPath();
+    for (let x = ox; x < W; x += g) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+    for (let y = oy; y < H; y += g) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+    // asteroidy
+    for (const a of ast) {
+      const sx = a.x - cam.x, sy = a.y - cam.y;
+      if (sx < -90 || sx > W + 90 || sy < -90 || sy > H + 90) continue;
+      const it = ITEMS[a.t], rare = it.r >= 6;
+      poly(a);
+      ctx.fillStyle = '#0b0b0b'; ctx.fill();
+      ctx.lineWidth = rare ? 2.5 : 1.6; ctx.strokeStyle = it.c;
+      if (rare) { ctx.shadowColor = it.c; ctx.shadowBlur = 14 + Math.sin(tm / 200) * 6; }
+      ctx.stroke(); ctx.shadowBlur = 0;
+      // šrafy (ruda uvnitř)
+      ctx.fillStyle = it.c; ctx.globalAlpha = .22 + .5 * (a.hp / a.max) * .3;
+      for (let i = 0; i < 4; i++) { const ang = a.rot * 1.3 + i * 1.7; ctx.fillRect(sx + Math.cos(ang) * a.s * .35 - 2, sy + Math.sin(ang) * a.s * .35 - 2, 4, 4); }
+      ctx.globalAlpha = 1;
+      if (a.hp < a.max) { ctx.fillStyle = '#222'; ctx.fillRect(sx - 18, sy + a.s + 8, 36, 3); ctx.fillStyle = '#ff5a00'; ctx.fillRect(sx - 18, sy + a.s + 8, 36 * Math.max(0, a.hp / a.max), 3); }
+      if (a === ship.tgt) {
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; const r = a.s + 12;
+        ctx.strokeRect(sx - r, sy - r, r * 2, r * 2);
+        ctx.fillStyle = '#fff'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText(it.n.toUpperCase(), sx - r, sy - r - 4);
+      }
+    }
+    // laser
+    const shx = ship.x - cam.x, shy = ship.y - cam.y;
+    if (laser && ship.tgt && haulWeight() + ITEMS[ship.tgt.t].w <= st.cap + 1e-6) {
+      const a = ship.tgt;
+      ctx.strokeStyle = '#ff5a00'; ctx.lineWidth = 3 + Math.sin(tm / 40) * 1; ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 12;
+      ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(a.x - cam.x, a.y - cam.y); ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    for (const s of sparks) { ctx.fillStyle = s.c; ctx.globalAlpha = Math.max(0, s.l * 2); ctx.fillRect(s.x - cam.x, s.y - cam.y, 2.5, 2.5); }
+    ctx.globalAlpha = 1;
+    // loď
+    ctx.save(); ctx.translate(shx, shy); ctx.rotate(ship.a);
+    const sp = Math.hypot(ship.vx, ship.vy);
+    if (sp > 20) { ctx.fillStyle = '#ff5a00'; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-12 - 8 - Math.random() * 8 * (sp / 150), 0); ctx.lineTo(-12, 4); ctx.fill(); }
+    ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-12, -11); ctx.lineTo(-7, 0); ctx.lineTo(-12, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff5a00'; ctx.fillRect(-2, -2, 5, 4);
+    ctx.restore();
+    // popy
+    ctx.font = 'bold 12px ui-monospace,monospace';
+    for (const p of pops) { ctx.globalAlpha = Math.min(1, p.l); ctx.fillStyle = p.c; ctx.fillText(p.t, p.x - cam.x - 12, p.y - cam.y); }
+    ctx.globalAlpha = 1;
+    // joystick
+    if (joy.on) {
+      ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 55, 0, 6.283); ctx.stroke();
+      let dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 55) { dx *= 55 / d; dy *= 55 / d; }
+      ctx.fillStyle = '#ff5a00'; ctx.beginPath(); ctx.arc(joy.ox + dx, joy.oy + dy, 24, 0, 6.283); ctx.fill();
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(90, H - 110, 55, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    }
+    // radar
+    const rx = W - 56, ry = 128 + 0, rr = 44;
+    ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.strokeStyle = '#444'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(rx, ry, rr, 0, 6.283); ctx.fill(); ctx.stroke();
+    for (const a of ast) {
+      const dx = (a.x - ship.x) / 1500 * rr, dy = (a.y - ship.y) / 1500 * rr;
+      if (dx * dx + dy * dy > rr * rr) continue;
+      const it = ITEMS[a.t];
+      ctx.fillStyle = it.c; const z = it.r >= 6 ? 3.5 : 1.8; ctx.fillRect(rx + dx - z / 2, ry + dy - z / 2, z, z);
+    }
+    ctx.fillStyle = '#fff'; ctx.fillRect(rx - 2, ry - 2, 4, 4);
+  }
+
+  function loop(now) {
+    if (!running) return;
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    update(dt); draw(now);
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ovládání
+  function bind() {
+    const jz = $('#joyzone'), lb = $('#lasbtn');
+    jz.addEventListener('pointerdown', e => {
+      if (joy.on) return; joy.on = true; joy.id = e.pointerId; joy.ox = joy.x = e.clientX; joy.oy = joy.y = e.clientY;
+      jz.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    jz.addEventListener('pointermove', e => { if (joy.on && e.pointerId === joy.id) { joy.x = e.clientX; joy.y = e.clientY; } });
+    const jend = e => { if (e.pointerId === joy.id) { joy.on = false; joy.id = null; } };
+    jz.addEventListener('pointerup', jend); jz.addEventListener('pointercancel', jend);
+    const lon = e => { laser = true; lb.classList.add('on'); lb.setPointerCapture && lb.setPointerCapture(e.pointerId); e.preventDefault(); };
+    const loff = () => { laser = false; lb.classList.remove('on'); };
+    lb.addEventListener('pointerdown', lon); lb.addEventListener('pointerup', loff); lb.addEventListener('pointercancel', loff);
+    lb.addEventListener('contextmenu', e => e.preventDefault());
+    $('#mBack').addEventListener('click', stop);
+    addEventListener('keydown', e => { if (!running) return; keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true; if (e.code === 'Space') { laser = true; lb.classList.add('on'); e.preventDefault(); } });
+    addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; if (e.code === 'Space') loff(); });
+    addEventListener('resize', resize);
+  }
+  document.addEventListener('DOMContentLoaded', bind);
+
+  return {start, stop, get running() { return running; }, _dbg: () => ({ship, ast, haul, st})};
+})();

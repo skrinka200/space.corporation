@@ -1,0 +1,122 @@
+/* SPACE.CO – herní data */
+const ITEMS = {
+  // rudy (k)=kód ikony, v=základní cena $, w=váha kg, r=vzácnost (ovlivňuje dobu tisku)
+  stone:    {n:'Kámen',    k:'ST', c:'#9aa0a6', v:6,    w:2.5, r:1, t:'ruda'},
+  iron:     {n:'Železo',   k:'FE', c:'#c7ccd4', v:14,   w:3,   r:1, t:'ruda'},
+  titanium: {n:'Titan',    k:'TI', c:'#6fc3ff', v:55,   w:2,   r:3, t:'ruda'},
+  gold:     {n:'Zlato',    k:'AU', c:'#ffd04a', v:110,  w:6,   r:4, t:'ruda'},
+  obsidian: {n:'Obsidián', k:'OB', c:'#a45cff', v:80,   w:3.5, r:4, t:'ruda'},
+  diamond:  {n:'Diamant',  k:'DI', c:'#5ff2ff', v:280,  w:1.5, r:6, t:'ruda'},
+  ropadium: {n:'Ropadium', k:'RP', c:'#ff3d6e', v:700,  w:0.5, r:9, t:'ruda'},
+  // vyrobené
+  iron_plate:{n:'Železný plát', k:'PL', c:'#e6e9ee', v:40,  w:4,   r:2, t:'výrobek'},
+  cable:    {n:'Kabel',     k:'KB', c:'#ffb36b', v:34,   w:0.5, r:2, t:'výrobek'},
+  battery:  {n:'Baterka',   k:'BT', c:'#7dff8a', v:160,  w:1,   r:3, t:'výrobek'},
+  tool:     {n:'Nářadí',    k:'NR', c:'#ffffff', v:190,  w:2.5, r:3, t:'výrobek'},
+  food:     {n:'Jídlo',     k:'JD', c:'#ffe28a', v:16,   w:0.5, r:1, t:'výrobek'},
+  drill:    {n:'Vrták',     k:'VR', c:'#ff8a3d', v:420,  w:12,  r:5, t:'stroj'},
+  generator:{n:'Generátor', k:'GN', c:'#ffd400', v:780,  w:16,  r:6, t:'stroj'},
+  reactor:  {n:'Fúzní reaktor',k:'RX', c:'#ff5a00', v:1150, w:20, r:8, t:'stroj'},
+  qcore:    {n:'Kvantové jádro',k:'QC', c:'#ff5a00', v:0, w:0.5, r:0, t:'vzácné', noPrint:true}
+};
+
+const RECIPES = {
+  iron_plate:{out:1, in:{iron:2}},
+  cable:     {out:4, in:{gold:1, stone:1}},
+  battery:   {out:1, in:{iron_plate:1, cable:2, stone:1}},
+  tool:      {out:1, in:{iron_plate:2, titanium:1}},
+  food:      {out:2, in:{stone:2, iron:1}},
+  drill:     {out:1, in:{iron_plate:3, cable:2, battery:1}},
+  generator: {out:1, in:{iron_plate:4, battery:2, cable:3, titanium:1}},
+  reactor:   {out:1, in:{titanium:3, battery:2, cable:4, diamond:1}}
+};
+
+// co lze koupit na trhu za $
+const MARKET = ['stone','iron','titanium','gold','obsidian','diamond'];
+
+// co lze koupit za vzácné tokeny
+const TOKEN_SHOP = [
+  {id:'t_qcore', n:'Kvantové jádro ×1', d:'Potřeba na upgrade úrovně 5.', cost:6, give:{qcore:1}},
+  {id:'t_rop',   n:'Ropadium ×3',      d:'Nejsilnější a nejlehčí ruda.',  cost:4, give:{ropadium:3}},
+  {id:'t_dia',   n:'Diamant ×10',      d:'Svazek čistých diamantů.',      cost:3, give:{diamond:10}},
+  {id:'t_reac',  n:'Fúzní reaktor ×1', d:'Hotový stroj, bez craftění.',   cost:5, give:{reactor:1}},
+  {id:'t_slot',  n:'3D tiskárna – další slot', d:'Tiskni více věcí najednou.', cost:null, slot:true}
+];
+
+const SHIPS = [
+  {mk:1, n:'Kurýr',    spd:1.00, cap:150,  hull:100,  arm:0,  atk:5,   fuel:1.00, price:0,        tok:0},
+  {mk:2, n:'Nosič',    spd:1.25, cap:260,  hull:140,  arm:2,  atk:8,   fuel:0.95, price:2500,     tok:0},
+  {mk:3, n:'Skokan',   spd:1.55, cap:420,  hull:200,  arm:4,  atk:13,  fuel:0.90, price:9000,     tok:0},
+  {mk:4, n:'Strážce',  spd:1.90, cap:650,  hull:280,  arm:7,  atk:20,  fuel:0.86, price:25000,    tok:0},
+  {mk:5, n:'Meteor',   spd:2.35, cap:950,  hull:380,  arm:10, atk:30,  fuel:0.82, price:65000,    tok:0},
+  {mk:6, n:'Titán',    spd:2.90, cap:1400, hull:520,  arm:14, atk:44,  fuel:0.78, price:150000,   tok:0},
+  {mk:7, n:'Komodor',  spd:3.60, cap:2000, hull:700,  arm:19, atk:62,  fuel:0.74, price:340000,   tok:0},
+  {mk:8, n:'Pulsar',   spd:4.40, cap:2900, hull:950,  arm:25, atk:85,  fuel:0.70, price:750000,   tok:5},
+  {mk:9, n:'Kvazar',   spd:5.40, cap:4200, hull:1300, arm:32, atk:115, fuel:0.66, price:1600000,  tok:12},
+  {mk:10,n:'Monolit',  spd:6.80, cap:6000, hull:1800, arm:40, atk:160, fuel:0.60, price:3500000,  tok:25}
+];
+
+// upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
+const UPG = {
+  eng:   {n:'Motor',   d:'+12 % rychlost, −7 % palivo / úroveň',
+          mats:[{iron_plate:4,battery:1},{iron_plate:6,battery:2,titanium:2},{generator:1,titanium:6},{generator:2,gold:6},{reactor:1,diamond:2}]},
+  cargo: {n:'Nákladní prostor', d:'+15 % nosnost / úroveň',
+          mats:[{iron_plate:5},{iron_plate:8,tool:1},{titanium:8,tool:2},{drill:1,titanium:10},{drill:2,titanium:12}]},
+  armor: {n:'Pancíř',  d:'+12 % trup, +2 odolnost / úroveň',
+          mats:[{iron_plate:6},{iron_plate:10,titanium:3},{titanium:8,obsidian:4},{titanium:12,obsidian:8,tool:2},{obsidian:15,diamond:3}]},
+  weap:  {n:'Zbraně',  d:'+15 % útok / úroveň',
+          mats:[{iron_plate:4,battery:1},{battery:3,cable:6,titanium:2},{generator:1,obsidian:4},{generator:2,diamond:2,obsidian:6},{reactor:1,diamond:4}]}
+};
+const UPG_MAX = 5;
+
+// nepřátelé podle tieru
+const ENEMIES = [
+  {n:'Šrotový dron',        hp:30,   atk:6,   bounty:60},
+  {n:'Vesmírný pirát',      hp:90,   atk:14,  bounty:200},
+  {n:'Nájezdník',           hp:220,  atk:28,  bounty:600},
+  {n:'Válečná loď Tharnů',  hp:520,  atk:55,  bounty:1800},
+  {n:'Dreadnought',         hp:1200, atk:110, bounty:6000}
+];
+
+// planety: r = vzdálenost od základny, d = nebezpečí 0–5
+const PLANETS = [
+  {id:0, n:'AURELIA',      sp:'Člověk',     r:1.0,  a:20,  d:0, c:'#9ec9ff', wants:['stone','iron','food','iron_plate']},
+  {id:1, n:'KEPLER PRIME', sp:'Člověk',     r:1.6,  a:110, d:0, c:'#9ec9ff', wants:['food','iron_plate','cable','tool']},
+  {id:2, n:'ZYX-9',        sp:'Zorgové',    r:2.1,  a:200, d:0, c:'#8dff7a', wants:['iron','titanium','battery']},
+  {id:3, n:'NOVÁ PRAHA',   sp:'Člověk',     r:2.6,  a:300, d:0, c:'#9ec9ff', wants:['food','tool','battery','iron']},
+  {id:4, n:'VORLAX',       sp:'Vorlaxané',  r:3.2,  a:55,  d:1, c:'#ff9bd6', wants:['titanium','gold','cable']},
+  {id:5, n:'HELIOS PORT',  sp:'Člověk',     r:3.7,  a:160, d:1, c:'#9ec9ff', wants:['drill','generator','iron_plate','food']},
+  {id:6, n:'QUOR',         sp:'Quorijci',   r:4.2,  a:245, d:1, c:'#ffcf6b', wants:['obsidian','battery','tool']},
+  {id:7, n:'MIRA',         sp:'Lumijci',    r:4.7,  a:340, d:1, c:'#fff27a', wants:['gold','cable','diamond']},
+  {id:8, n:'KRYOS',        sp:'Kryosané',   r:5.2,  a:85,  d:2, c:'#7ae7ff', wants:['titanium','generator','tool']},
+  {id:9, n:'TERRA NOVA',   sp:'Člověk',     r:5.7,  a:190, d:2, c:'#9ec9ff', wants:['food','drill','generator']},
+  {id:10,n:'THARN',        sp:'Tharnové',   r:6.2,  a:275, d:2, c:'#ff6b4a', wants:['obsidian','drill','battery']},
+  {id:11,n:'ODIN STATION', sp:'Člověk',     r:6.7,  a:15,  d:2, c:'#9ec9ff', wants:['tool','generator','iron_plate']},
+  {id:12,n:'SYL',          sp:'Sylfidi',    r:7.2,  a:130, d:3, c:'#c59bff', wants:['diamond','gold','cable']},
+  {id:13,n:'BRAXIS',       sp:'Braxové',    r:7.7,  a:225, d:3, c:'#ff8a3d', wants:['obsidian','reactor','drill']},
+  {id:14,n:'ELYSIUM',      sp:'Člověk',     r:8.2,  a:320, d:3, c:'#9ec9ff', wants:['food','battery','generator']},
+  {id:15,n:'NYX-3',        sp:'Nyxové',     r:8.7,  a:70,  d:3, c:'#9a7bff', wants:['titanium','diamond','generator']},
+  {id:16,n:'OMEGA PRIME',  sp:'Člověk',     r:9.3,  a:170, d:4, c:'#9ec9ff', wants:['generator','reactor','tool']},
+  {id:17,n:'VEGA-K',       sp:'Vegané',     r:9.8,  a:255, d:4, c:'#7affc4', wants:['ropadium','diamond']},
+  {id:18,n:'UR-LUMA',      sp:'Urlumové',   r:10.4, a:35,  d:4, c:'#ffe27a', wants:['ropadium','reactor','obsidian']},
+  {id:19,n:'SHADE',        sp:'Stínové',    r:10.9, a:145, d:5, c:'#b0b0c8', wants:['ropadium','reactor','diamond']},
+  {id:20,n:'ZENITH',       sp:'Člověk',     r:11.5, a:300, d:5, c:'#9ec9ff', wants:['reactor','generator','ropadium']},
+  {id:21,n:'HORIZON',      sp:'Horizontci', r:12.0, a:215, d:5, c:'#ff3d6e', wants:['ropadium','reactor','diamond']}
+];
+
+// množství v objednávkách [min,max]
+const QTY = {
+  stone:[15,60], iron:[10,45], titanium:[4,20], gold:[3,14], obsidian:[3,14], diamond:[1,6], ropadium:[1,3],
+  iron_plate:[4,20], cable:[6,30], battery:[2,10], tool:[2,8], food:[8,40], drill:[1,4], generator:[1,3], reactor:[1,2]
+};
+
+// asteroidy při těžbě
+const ROCKS = [
+  {id:'stone',    wt:30, hard:1.0, k:0.30, sz:[28,60]},
+  {id:'iron',     wt:28, hard:1.2, k:0.26, sz:[26,56]},
+  {id:'titanium', wt:14, hard:2.0, k:0.16, sz:[24,50]},
+  {id:'gold',     wt:10, hard:2.2, k:0.10, sz:[22,44]},
+  {id:'obsidian', wt:9,  hard:2.6, k:0.11, sz:[22,46]},
+  {id:'diamond',  wt:5,  hard:4.0, k:0.08, sz:[18,34]},
+  {id:'ropadium', wt:1.5,hard:8.0, k:0.06, sz:[16,28]}
+];

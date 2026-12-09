@@ -18,7 +18,7 @@ const Mining = (() => {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const presets = {
         ui: [520, 760, .06, .07, 'sine'], start: [180, 520, .22, .12, 'triangle'],
-        stop: [480, 210, .18, .09, 'triangle'], laser: [190, 125, .11, .07, 'sawtooth'],
+        stop: [480, 210, .18, .09, 'triangle'], laser: [420, 300, .16, .035, 'sine'],
         collect: [620, 920, .12, .10, 'sine'], rare: [720, 1420, .34, .15, 'sine'],
         blocked: [230, 150, .16, .08, 'square'], break: [260, 70, .2, .10, 'triangle'], on: [440, 880, .14, .10, 'sine'],
         dispatch: [320, 620, .2, .10, 'triangle'], delivery: [660, 990, .28, .12, 'sine'],

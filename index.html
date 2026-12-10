@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=3">
+<link rel="stylesheet" href="./style.css?v=4">
 </head>
 <body>
 
@@ -29,6 +29,7 @@
 <header id="top">
   <div class="brand">SPACE<span>.CO</span></div>
   <div class="wallet">
+    <button class="settings-btn" data-act="nav" data-s="settings" type="button" title="Nastavení" aria-label="Nastavení">⚙</button>
     <button id="sfxToggle" class="sfx-toggle" type="button" aria-pressed="true" title="Vypnout zvukové efekty">🔊</button>
     <div class="w money" title="Dolary"><small>USD</small><b id="hMoney">$0</b></div>
     <div class="w tok" title="Vzácné tokeny"><small>TOKEN</small><b id="hTok">0</b></div>
@@ -66,7 +67,7 @@
 
 <script src="./data.js?v=2"></script>
 <script src="./mining.js?v=3"></script>
-<script src="./game.js?v=4"></script>
+<script src="./game.js?v=5"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

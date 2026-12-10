@@ -208,6 +208,19 @@ function needHtml(need, mul = 1) {
 /* ---------------- obrazovky ---------------- */
 const SCREENS = {};
 
+SCREENS.settings = v => {
+  const soundOn = window.SPACECO_SFX ? window.SPACECO_SFX.enabled : true;
+  v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
+    <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Vrátí hru na začátek a odstraní uložený postup.</p></div>
+    <button class="btn ghost" data-act="reset">Smazat postup</button></div></div>
+    <div class="card settings-card"><h2>Tajný kód</h2><p>Kód můžeš použít opakovaně. Odměna se přidá do hry hned po zadání.</p>
+    <div class="code-entry"><input id="secretCode" type="text" maxlength="64" placeholder="Zadej tajný kód" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="btn or" data-act="redeemCode">Použít</button></div>
+    <div class="code-examples">Peníze: money500givemeusd · Tokeny: token5givemetokens · Loď: shipmk2givemeship<br>Materiál: material_iron_giveme · Předmět: item_battery_giveme</div></div>`;
+};
+
 SCREENS.map = v => {
   const p = ui.sel != null ? PLANETS[ui.sel] : null;
   let h = `<div class="hd"><div><h1>Sluneční<br>soustava</h1><div class="sub">${PLANETS.length} OBYDLENÝCH PLANET · ZÁKLADNA SPACE.CO</div></div><span class="tag">LIVE</span></div>`;
@@ -434,8 +447,36 @@ const ACT = {
       S.tokens += tok; S.stats.mined += n;
       if (n || tok) { toast('Přivezeno: ' + (parts.join(', ') || '') + (tok ? ' +' + tok + ' ◈' : ''), 'ok'); log('Těžba: <b>' + (parts.join(', ') || '—') + '</b>'); }
       render(); }); },
+  sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
+  redeemCode: () => redeemSecretCode(),
   reset: () => { if (confirm('Opravdu smazat veškerý postup?')) { try { localStorage.removeItem(SAVE); } catch (e) {} S = null; location.reload(); } }
 };
+function redeemSecretCode() {
+  const input = $('#secretCode');
+  if (!input) return;
+  const code = input.value.trim().toLowerCase();
+  let message = '';
+  if (code === 'money500givemeusd') { S.money += 500; message = '+$500'; }
+  else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
+  else {
+    const ship = code.match(/^shipmk(10|[1-9])givemeship$/);
+    const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
+    const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
+    if (ship) {
+      const mk = Number(ship[1]);
+      S.ships.push(newShip(mk, S.nid++));
+      message = `Přidána loď Mk${mk} ${SHIPS[mk - 1].n}`;
+    } else if (material && ITEMS[material[1]] && ITEMS[material[1]].t === 'ruda') {
+      invAdd(material[1], 10);
+      message = `+10× ${ITEMS[material[1]].n}`;
+    } else if (item && ITEMS[item[1]] && ITEMS[item[1]].t !== 'ruda') {
+      invAdd(item[1], 1);
+      message = `+1× ${ITEMS[item[1]].n}`;
+    }
+  }
+  if (!message) return toast('Tento kód neznám.', 'bad');
+  save(); render(); toast('Kód použit: ' + message, 'ok');
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b && ACT[b.dataset.act]) { ACT[b.dataset.act](b.dataset, b); return; }
@@ -495,6 +536,32 @@ function drawMap(t) {
     if (S.orders.some(o => o.p === p.id)) { c.fillStyle = '#ff5a00'; c.fillRect(x + 5, y - 8, 4, 4); }
     if (sel) { c.fillStyle = '#fff'; c.font = 'bold 9px ui-monospace,monospace'; const tx = x > w * .6 ? x - 14 - c.measureText(p.n).width : x + 14; c.fillText(p.n, tx, y + 3); }
   }
+}
+function redeemSecretCode() {
+  const input = $('#secretCode');
+  if (!input) return;
+  const code = input.value.trim().toLowerCase();
+  let message = '';
+  if (code === 'money500givemeusd') { S.money += 500; message = '+$500'; }
+  else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
+  else {
+    const ship = code.match(/^shipmk(10|[1-9])givemeship$/);
+    const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
+    const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
+    if (ship) {
+      const mk = Number(ship[1]);
+      S.ships.push(newShip(mk, S.nid++));
+      message = `Přidána loď Mk${mk} ${SHIPS[mk - 1].n}`;
+    } else if (material && ITEMS[material[1]] && ITEMS[material[1]].t === 'ruda') {
+      invAdd(material[1], 10);
+      message = `+10× ${ITEMS[material[1]].n}`;
+    } else if (item && ITEMS[item[1]] && ITEMS[item[1]].t !== 'ruda') {
+      invAdd(item[1], 1);
+      message = `+1× ${ITEMS[item[1]].n}`;
+    }
+  }
+  if (!message) return toast('Tento kód neznám.', 'bad');
+  save(); render(); toast('Kód použit: ' + message, 'ok');
 }
 document.addEventListener('click', e => {
   if (e.target.id !== 'mapc') return;

@@ -18,7 +18,7 @@ const Mining = (() => {
       if (audioCtx.state === 'suspended') audioCtx.resume();
       const presets = {
         ui: [520, 760, .06, .07, 'sine'], start: [180, 520, .22, .12, 'triangle'],
-        stop: [480, 210, .18, .09, 'triangle'], laser: [420, 300, .16, .035, 'sine'],
+        stop: [480, 210, .18, .09, 'triangle'], laser: [190, 125, .11, .07, 'sawtooth'],
         collect: [620, 920, .12, .10, 'sine'], rare: [720, 1420, .34, .15, 'sine'],
         blocked: [230, 150, .16, .08, 'square'], break: [260, 70, .2, .10, 'triangle'], on: [440, 880, .14, .10, 'sine'],
         dispatch: [320, 620, .2, .10, 'triangle'], delivery: [660, 990, .28, .12, 'sine'],
@@ -32,7 +32,7 @@ const Mining = (() => {
       const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.type = wave; osc.frequency.setValueAtTime(from, now);
       osc.frequency.exponentialRampToValueAtTime(Math.max(35, to), now + dur);
-      gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(Math.min(0.35, vol * 5.5), now + .012);
+      gain.gain.setValueAtTime(.0001, now); gain.gain.exponentialRampToValueAtTime(vol, now + .012);
       gain.gain.exponentialRampToValueAtTime(.0001, now + dur);
       osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + dur + .02);
     } catch (_) { /* Chyba zvukového zařízení nesmí zastavit hru. */ }

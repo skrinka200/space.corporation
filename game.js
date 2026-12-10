@@ -456,7 +456,9 @@ function redeemSecretCode() {
   if (!input) return;
   const code = input.value.trim().toLowerCase();
   let message = '';
-  if (code === 'money500givemeusd') { S.money += 500; message = '+$500'; }
+  const moneyCode = code.match(/^money([0-9]+)givemeusd$/);
+  const amount = moneyCode ? Number(moneyCode[1]) : 0;
+  if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
   else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
   else {
     const ship = code.match(/^shipmk(10|[1-9])givemeship$/);
@@ -542,7 +544,9 @@ function redeemSecretCode() {
   if (!input) return;
   const code = input.value.trim().toLowerCase();
   let message = '';
-  if (code === 'money500givemeusd') { S.money += 500; message = '+$500'; }
+  const moneyCode = code.match(/^money([0-9]+)givemeusd$/);
+  const amount = moneyCode ? Number(moneyCode[1]) : 0;
+  if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
   else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
   else {
     const ship = code.match(/^shipmk(10|[1-9])givemeship$/);

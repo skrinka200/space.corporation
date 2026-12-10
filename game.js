@@ -218,7 +218,7 @@ SCREENS.settings = v => {
     <div class="card settings-card"><h2>Tajný kód</h2><p>Kód můžeš použít opakovaně. Odměna se přidá do hry hned po zadání.</p>
     <div class="code-entry"><input id="secretCode" type="text" maxlength="64" placeholder="Zadej tajný kód" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button class="btn or" data-act="redeemCode">Použít</button></div>
-    <div class="code-examples">Peníze: money500givemeusd · Tokeny: token5givemetokens · Loď: shipmk2givemeship<br>Materiál: material_iron_giveme · Předmět: item_battery_giveme</div></div>`;
+</div>`;
 };
 
 SCREENS.map = v => {

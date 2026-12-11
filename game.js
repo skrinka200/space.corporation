@@ -628,12 +628,22 @@ function redeemSecretCode() {
   const moneyCode = code.match(/^money([0-9]+)givemeusd$/);
   const amount = moneyCode ? Number(moneyCode[1]) : 0;
   if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
-  else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
   else {
+    const tokenCode=code.match(/^token([0-9]+)givemetokens$/), tokenAmount=tokenCode?Number(tokenCode[1]):0;
+    if(tokenCode&&Number.isSafeInteger(tokenAmount)&&tokenAmount>0){S.tokens+=tokenAmount;message='+'+tokenAmount+' tokenů';}
+  }
+  if (!message) {
+    const roleShip=code.match(/^ship(cargo|defense|mining)(1[0-5]|[1-9])giveme$/);
     const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
+    const module=code.match(/^(shield|cargo|weapon)module(10|[1-9])giveme$/);
     const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
     const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
-    if (ship) {
+    if(roleShip){
+      const role=roleShip[1],mk=Number(roleShip[2]),conf=SHIPS.find(x=>x.role===role&&x.mk===mk);
+      S.ships.push(newShip(mk,S.nid++,role));message=`Přidána loď Mk${mk} ${conf.n}`;
+    } else if(module){
+      const id=`${module[1]}_l${Number(module[2])}`;invAdd(id,1);message=`+1× ${ITEMS[id].n}`;
+    } else if (ship) {
       const mk = Number(ship[1]);
       S.ships.push(newShip(mk, S.nid++));
       message = `Přidána loď Mk${mk} ${shipConfig({mk,role:'cargo'}).n}`;

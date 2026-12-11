@@ -1,12 +1,12 @@
-const CACHE_NAME = "SPACECO-v19";
+const CACHE_NAME = "SPACECO-v20";
 
 const FILES = [
   "./",
   "./index.html",
-  "./style.css?v=10",
+  "./style.css?v=11",
   "./data.js?v=4",
   "./mining.js?v=5",
-  "./game.js?v=18",
+  "./game.js?v=19",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png"

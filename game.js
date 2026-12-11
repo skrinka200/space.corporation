@@ -5,7 +5,19 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const sfx = kind => { if (window.SPACECO_SFX) window.SPACECO_SFX.play(kind); };
 const SAVE = 'spaceco_v1', SAVES = 'spaceco_saves_v1', MAX_SAVES = 8;
-const ONE_TIME_CODE_WORDS=['NOVA','STAR','ORBIT','LUNA','MARS','COMET','NEBULA','PULSAR','COSMO','ASTRO'];
+const ONE_TIME_CODE_WORDS=['NOVA','ORBIT','LUNA','MARS','COMET','NEBULA','PULSAR','COSMO','ASTRO','QUASAR','VEGA','KEPLER','TITAN','ZENITH','AURORA','GALAXY','ROCKET','METEOR','HELIOS','ECHO','VORTEX','SOLAR','DRACO','LYRA','CYGNUS','APOLLO','RANGER','FALCON','VECTOR','QUARK','PROTON','SIRIUS','NEXUS','POLARIS','ECLIPSE','ASTRAL','COSMIC','THRUST','GRAVITY','CRATER'];
+function createOneTimeCodes(){
+  let seed=0x5acec0de;const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed;};
+  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',seen=new Set(),codes=[];
+  while(codes.length<100){const word=ONE_TIME_CODE_WORDS[next()%ONE_TIME_CODE_WORDS.length],max=Math.min(4,10-word.length),length=2+(next()%(max-1));let suffix='';
+    for(let i=0;i<length;i++)suffix+=chars[next()%chars.length];const code=word+suffix;if(!seen.has(code)){seen.add(code);codes.push(code);}}
+  return codes;
+}
+const ONE_TIME_CODES=createOneTimeCodes();
+const ONE_TIME_MATERIALS=Object.keys(ITEMS).filter(id=>['ruda','výrobek','stroj'].includes(ITEMS[id].t)&&id!=='qcore');
+const ONE_TIME_REWARDS=Object.fromEntries(ONE_TIME_CODES.map((code,i)=>[code.toLowerCase(),{
+  money:100+i*50,item:ONE_TIME_MATERIALS[i%ONE_TIME_MATERIALS.length],qty:1+(i%8)
+}]));
 let activeSaveId = null;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
@@ -642,7 +654,7 @@ const ACT = {
 };
 function showCodeList() {
   const chips=(codes,used=false)=>`<div class="code-grid">${codes.map(code=>`<div class="code-pill"><code>${code}</code>${used&&S.usedCodes.includes(code.toLowerCase())?'<small>POUŽITO</small>':''}</div>`).join('')}</div>`;
-  const once=ONE_TIME_CODE_WORDS.flatMap(word=>Array.from({length:10},(_,i)=>word+String(i+1).padStart(2,'0')));
+  const once=`<div class="code-grid once-grid">${ONE_TIME_CODES.map(code=>{const key=code.toLowerCase(),prize=ONE_TIME_REWARDS[key],used=S.usedCodes.includes(key);return `<div class="code-pill"><code>${code}</code><small>${money(prize.money)} + ${prize.qty}× ${ITEMS[prize.item].n}${used?' · POUŽITO':''}</small></div>`;}).join('')}</div>`;
   const shipCodes=['cargo','defense','mining'].flatMap(role=>Array.from({length:15},(_,i)=>`ship${role}${i+1}giveme`));
   const oldShips=Array.from({length:15},(_,i)=>`shipmk${i+1}givemeship`);
   const moduleCodes=['shield','cargo','weapon'].flatMap(type=>Array.from({length:10},(_,i)=>`${type}module${i+1}giveme`));
@@ -650,7 +662,7 @@ function showCodeList() {
   const itemCodes=Object.keys(ITEMS).filter(id=>ITEMS[id].t!=='ruda').map(id=>`item_${id}_giveme`);
   openModal(`<div class="row sp"><div><h1>Seznam kódů</h1><div class="sub">JEDNORÁZOVÉ A OPAKOVATELNÉ KÓDY</div></div><button class="btn sm ghost" data-act="close">✕</button></div>
     <div class="code-help-note">Jednorázové kódy lze použít jen jednou v této uložené pozici. Ostatní kódy lze použít opakovaně. Čísla v hranatých závorkách nahraď vlastním číslem.</div>
-    <div class="sec">Jednorázové · každý přidá 500 $</div>${chips(once,true)}
+    <div class="sec">Jednorázové · každé má vlastní odměnu</div>${once}
     <div class="sec">Peníze a tokeny · opakovaně</div>${chips(['money[částka]givemeusd','token[počet]givemetokens','Příklad: money500givemeusd','Příklad: token100givemetokens'])}
     <div class="sec">Lodě · opakovaně</div><div class="code-help-note">Kódy pro role přijímají úroveň Mk1–Mk15.</div>${chips(shipCodes)}
     <div class="code-help-note">Starší kód pro nákladní loď Mk1–Mk15:</div>${chips(oldShips)}
@@ -664,10 +676,10 @@ function redeemSecretCode() {
   const code = input.value.trim().toLowerCase();
   if(code==='(codes)'){input.value='';showCodeList();return;}
   let message = '';
-  const promo=code.match(/^([a-z]+)(0[1-9]|10)$/);
-  if(promo&&ONE_TIME_CODE_WORDS.includes(promo[1].toUpperCase())){
+  const prize=ONE_TIME_REWARDS[code];
+  if(prize){
     if(S.usedCodes.includes(code))return toast('Tento jednorázový kód už byl v této pozici použit.','bad');
-    S.usedCodes.push(code);S.money+=500;message='+ '+money(500)+' · jednorázový bonus';
+    S.usedCodes.push(code);S.money+=prize.money;invAdd(prize.item,prize.qty);message=`+${money(prize.money)} · ${prize.qty}× ${ITEMS[prize.item].n}`;
   }
   else {
     const moneyCode = code.match(/^money([0-9]+)givemeusd$/);

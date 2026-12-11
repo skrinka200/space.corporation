@@ -54,6 +54,8 @@ body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .code-pill{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;background:#0d0d0d;border:1px solid #252525;padding:5px 6px;color:#ddd}
 .code-pill code{overflow-wrap:anywhere;color:var(--or);font:10px var(--mono)}
 .code-pill small{flex:none;color:var(--dim);font-size:7px;letter-spacing:.04em}
+.once-grid .code-pill{display:block;min-height:39px}
+.once-grid .code-pill small{display:block;margin-top:3px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 #nav button.on{color:#000;background:var(--or)}
 #nav em{position:absolute;top:4px;right:14%;font-style:normal;background:var(--or);color:#000;font-size:9px;min-width:15px;padding:0 3px;border-radius:8px;display:none}
 #nav button.on em{background:#000;color:var(--or)}

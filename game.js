@@ -121,9 +121,13 @@ function log(t) { S.log.unshift({t: Date.now(), x: t}); if (S.log.length > 30) S
 const travelMs = (p, st) => p.r * 18 / st.spd * 1000;
 const fuelCost = (p, st) => Math.round(p.r * 2 * 14 * st.fuel);
 const pEnc = p => Math.min(.8, p.d * .14);
+const orderEncChance = o => o.hazardous ? .9 : pEnc(PLANETS[o.p]);
 function enemyFor(d) {
   const tier = clamp(d - 1 + (Math.random() < .35 ? 1 : 0), 0, 4), e = ENEMIES[tier], k = rnd(.85, 1.2);
   return {tier, n: e.n, hp: e.hp * k, atk: e.atk * k, bounty: Math.round(e.bounty * k)};
+}
+function contractEnemyFor(d) {
+  const e=enemyFor(d); return {...e,n:'Pirát kontraktových tras',hp:e.hp*2.4,atk:e.atk*1.7,bounty:Math.round(e.bounty*1.8)};
 }
 function simCombat(st, hp, en, shieldHp=0) {
   let e = en.hp, h = hp, sh=shieldHp, r = 0;
@@ -133,9 +137,9 @@ function simCombat(st, hp, en, shieldHp=0) {
   }
   return {win: e <= 0, hpLeft: Math.max(0, h),shieldLeft:Math.max(0,sh)};
 }
-function winChance(st, hp, d, shield=0) {
+function winChance(st, hp, d, shield=0, enemyFactory=enemyFor) {
   let w = 0; const n = 50;
-  for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFor(d),shield).win) w++;
+  for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFactory(d),shield).win) w++;
   return w / n;
 }
 
@@ -164,7 +168,20 @@ const upMats = (kind, lvl) => Object.assign({}, UPG[kind].mats[lvl - 1], lvl ===
 const upMoney = (s, lvl) => Math.round(300 * lvl * lvl * (1 + s.mk * .6));
 
 /* zakázky */
+function genHazardContract() {
+  const p=pick(PLANETS.filter(x=>x.d===5));
+  const packs=[
+    [{item:'iron',qty:100},{item:'gold',qty:50}],
+    [{item:'titanium',qty:80},{item:'battery',qty:45}],
+    [{item:'obsidian',qty:70},{item:'cable',qty:100}]
+  ];
+  const items=pick(packs).map(x=>({...x}));
+  const value=items.reduce((sum,x)=>sum+x.qty*ITEMS[x.item].v,0);
+  return {id:S.nid++,p:p.id,items,reward:Math.round(value*(2.5+rnd(0,.7))/5)*5,tok:ri(2,5),
+    exp:Date.now()+rnd(45,75)*60000,hazardous:true,client:pick(['Vzdálené těžařské konsorcium','Nouzová kolonie','Kapitán Rhea','Svaz pohraničních stanic'])};
+}
 function genOrder(easy) {
+  if(!easy&&Math.random()<.12)return genHazardContract();
   let p, lines = [];
   if (easy) { p = PLANETS[0]; lines = [{item: pick(['iron', 'stone']), qty: ri(12, 24)}]; }
   else {
@@ -185,7 +202,7 @@ function genOrder(easy) {
   if (p.d >= 3 && Math.random() < .3) tok = 1;
   if (p.d >= 4 && Math.random() < .2) tok = 2;
   if (Math.random() < .04) tok = Math.max(tok, 1);
-  return {id: S.nid++, p: p.id, items: lines, reward, tok, exp: Date.now() + rnd(7, 16) * 60000};
+  return {id: S.nid++, p: p.id, items: lines, reward, tok, exp: Date.now() + rnd(7, 16) * 60000, hazardous:false};
 }
 function tickOrders() {
   const now = Date.now(); let ch = false;
@@ -211,7 +228,8 @@ function dispatch(oid, sid, escortIds=[]) {
   sfx('dispatch'); S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
   const t = travelMs(p, st), now = Date.now();
   s.m = {p: o.p, items: o.items, reward: contractReward(o), tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel, escortIds:escorts.map(x=>x.id),
-    encOut: Math.random() < pEnc(p) ? enemyFor(p.d) : null, encBack: Math.random() < pEnc(p) ? enemyFor(p.d) : null, outDone: false};
+    encOut: Math.random() < (o.hazardous ? 0.9 : pEnc(p)) ? (o.hazardous?contractEnemyFor(p.d):enemyFor(p.d)) : null,
+    encBack: Math.random() < (o.hazardous ? 0.9 : pEnc(p)) ? (o.hazardous?contractEnemyFor(p.d):enemyFor(p.d)) : null, hazardous:!!o.hazardous, outDone: false};
   escorts.forEach(x=>{x.m={escortOf:s.id};});
   S.orders = S.orders.filter(x => x.id !== oid);
   log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${itemsText(o.items)})${escorts.length?' s '+escorts.length+' obrannou lodí/loďmi':''}`);
@@ -359,12 +377,12 @@ SCREENS.orders = v => {
   if (ui.filter != null) list = list.filter(o => o.p === ui.filter);
   const can = o => itemsHave(o.items);
   list.sort((a, b) => (can(b) - can(a)) || (PLANETS[a.p].r - PLANETS[b.p].r));
-  let h = `<div class="hd"><div><h1>Objednávky</h1><div class="sub">NPC OBJEDNÁVKY · PŘIJMI A VYŠLI LOĎ</div></div><span class="tag">${S.orders.length}</span></div>`;
+  let h = `<div class="hd"><div><h1>Objednávky</h1><div class="sub">BĚŽNÉ OBJEDNÁVKY · NEBEZPEČNÉ KONTRAKTY</div></div><span class="tag">${S.orders.length}</span></div>`;
   if (ui.filter != null) h += `<div class="row" style="margin-bottom:10px"><span class="tag w">PLANETA: ${PLANETS[ui.filter].n}</span><button class="btn sm ghost" data-act="filterPlanet" data-id="">Zrušit filtr ✕</button></div>`;
   if (!list.length) h += `<div class="empty">Pro tuto planetu teď nejsou žádné zakázky.<br>Nové přibývají průběžně.</div>`;
   for (const o of list) {
     const p = PLANETS[o.p], ok = can(o), w = itemsWeight(o.items);
-    h += `<div class="card ${ok ? '' : 'dim'}"><div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => orderItemHtml(x, o.id)).join('')}</div>
+    h += `<div class="card ${ok ? '' : 'dim'}">${o.hazardous?`<div class="row sp" style="margin-bottom:8px"><span class="tag r">NEBEZPEČNÝ KONTRAKT</span><span class="mut" style="font-size:9px">${o.client||'Vzdálený zadavatel'}</span></div>`:''}<div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => orderItemHtml(x, o.id)).join('')}</div>
       <div class="big or" style="text-align:right;padding-left:8px">${money(contractReward(o))}${o.tok ? `<div style="font-size:12px">+${o.tok}◈</div>` : ''}</div></div>
       <div class="row sp" style="font-size:10px;margin-top:2px"><span class="mut">${p.n} · ${p.sp.toUpperCase()}</span>${dng(p.d)}</div>
       <div class="row sp" style="margin-top:8px"><div style="font-size:10px"><span class="mut">${o.items.length > 1 ? o.items.length + ' DRUHY · ' : ''}${kg(w)} · vyprší </span><span class="mono" data-cd="${o.exp}"></span></div>
@@ -400,7 +418,7 @@ function orderModal(oid) {
   const o = S.orders.find(x => x.id === oid); if (!o) return;
   const p = PLANETS[o.p], w = itemsWeight(o.items);
   let h = `<div class="row sp"><h1>Vyber loď</h1><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(contractReward(o))} · nebezpečí ${dng(p.d)}</div></div>`;
+    <div class="card">${o.hazardous?`<div class="tag r" style="margin-bottom:7px">NEBEZPEČNÝ KONTRAKT</div><div class="bad" style="font-size:10px;line-height:1.6;margin-bottom:8px">90 % šance na přepadení při každém letu. Čekají tě silnější piráti; obranný doprovod důrazně doporučujeme.</div>`:''}<div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(contractReward(o))}${o.tok?` · +${o.tok} tokenů`:''} · nebezpečí ${dng(p.d)}</div></div>`;
   const idle = S.ships.filter(s => s.role==='cargo'&&!s.m);
   const escortShips=S.ships.filter(s=>s.role==='defense'&&!s.m);
   if (!idle.length) h += `<div class="empty">Nemáš volnou nákladní loď.</div>`;
@@ -408,8 +426,8 @@ function orderModal(oid) {
   for (const s of idle) {
     const st = stats(s), t = travelMs(p, st) * 2, fuel = fuelCost(p, st);
     const fits = w <= st.cap, hpOk = s.hp >= st.hullMax * .3, fOk = S.money >= fuel;
-    const escortPower=escortShips.reduce((a,x)=>a+stats(x).atk*.75,0);
-    let chance = 1; if (p.d > 0) chance = 1 - pEnc(p) * (1 - winChance({...st,atk:st.atk+escortPower,arm:st.arm+escortShips.reduce((a,x)=>a+stats(x).arm*.35,0)}, s.hp+escortShips.reduce((a,x)=>a+x.hp,0), p.d,(s.shieldHp||0)+escortShips.reduce((a,x)=>a+(x.shieldHp||0),0)));
+    const escortPower=escortShips.reduce((a,x)=>a+stats(x).atk*.75,0),encounter=orderEncChance(o),factory=o.hazardous?contractEnemyFor:enemyFor;
+    let chance = 1; if (encounter > 0) chance = 1 - encounter * (1 - winChance({...st,atk:st.atk+escortPower,arm:st.arm+escortShips.reduce((a,x)=>a+stats(x).arm*.35,0)}, s.hp+escortShips.reduce((a,x)=>a+x.hp,0), p.d,(s.shieldHp||0)+escortShips.reduce((a,x)=>a+(x.shieldHp||0),0),factory));
     const col = chance > .85 ? 'ok' : chance > .55 ? 'or' : 'bad';
     const good = fits && hpOk && fOk;
     h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big">${shipName(s)}</div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>

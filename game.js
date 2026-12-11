@@ -293,9 +293,11 @@ function needHtml(need, mul = 1) {
 function moduleSlotHtml(s,slot) {
   const installed=s.modules?.[slot], options=Object.keys(MODULES).filter(id=>MODULES[id].slot===slot && (inv(id)>0 || id===installed));
   const title={shield:'Štít',cargo:'Nákladní prostor',weapon:'Zbraň'}[slot];
-  return `<div class="module-slot"><div class="row sp"><b>${title}</b><span class="mut">${installed?ITEMS[installed].n:'Prázdný slot'}</span></div>
-    <div class="row" style="margin-top:6px;gap:6px"><select id="equip-${s.id}-${slot}" class="module-select"><option value="">${installed?'Odebrat vybavení':'Vyber modul'}</option>${options.map(id=>`<option value="${id}" ${id===installed?'selected':''}>${ITEMS[id].n} · máš ${inv(id)}</option>`).join('')}</select>
-    <button class="btn sm or" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-sel="equip-${s.id}-${slot}">Použít</button></div></div>`;
+  return `<div class="module-slot"><div class="module-slot-title"><span class="module-dot">${installed?'●':'○'}</span><b>${title}</b><span class="module-current">${installed?ITEMS[installed].n:'PRÁZDNÝ SLOT'}</span></div>
+    <details class="module-picker"><summary><span>${installed?'Změnit modul':'Vybrat modul'}</span><span class="picker-arrow">▾</span></summary>
+      <div class="module-options">${options.length?options.map(id=>`<button class="module-option ${id===installed?'equipped':''}" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="${id}"><span class="module-option-name">${ITEMS[id].n}</span><span class="module-option-count">MÁŠ ${inv(id)}${id===installed?' · NASAZENO':''}</span></button>`).join(''):'<div class="module-empty">Nemáš vyrobené moduly tohoto typu.</div>'}
+      ${installed?`<button class="module-option module-remove" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="">Odebrat modul</button>`:''}</div>
+    </details></div>`;
 }
 
 /* ---------------- obrazovky ---------------- */
@@ -586,7 +588,7 @@ const ACT = {
   pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; sfx('upgrade'); toast('Tiskárny zrychleny', 'ok'); render(); },
   buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
     S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++,b.role)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
-  moduleEquip: d => {const s=S.ships.find(x=>x.id===+d.id),slot=d.slot,sel=$('#'+d.sel),id=sel?.value||null;if(!s||s.m||!shipConfig(s).slots.includes(slot))return;
+  moduleEquip: d => {const s=S.ships.find(x=>x.id===+d.id),slot=d.slot,id=d.module||null;if(!s||s.m||!shipConfig(s).slots.includes(slot))return;
     if(id&&(!MODULES[id]||MODULES[id].slot!==slot||inv(id)<1))return toast('Modul nelze nasadit','bad');const old=s.modules[slot];if(old===id)return;
     if(id)invAdd(id,-1);if(old)invAdd(old,1);s.modules[slot]=id;
     if(slot==='shield'){const before=stats(s).shieldMax;s.shieldHp=Math.min(before,(s.shieldHp||0)+(before-(MODULES[old]?.level||0)*35));}

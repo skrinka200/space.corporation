@@ -263,7 +263,7 @@ function openModal(html) { const m = $('#modal'); m.innerHTML = `<div class="she
 function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 function needHtml(need, mul = 1) {
   return `<div class="need">${Object.keys(need).map(k => { const n = need[k] * mul, ok = inv(k) >= n;
-    return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].k} ${inv(k)}/${n}</span>`; }).join('')}</div>`;
+    return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].n} ${inv(k)}/${n}</span>`; }).join('')}</div>`;
 }
 
 /* ---------------- obrazovky ---------------- */

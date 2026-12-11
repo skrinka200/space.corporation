@@ -110,8 +110,8 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .cell .nm{font-size:11px;font-weight:700;letter-spacing:.03em}
 .cell .ct{font-family:var(--disp);font-size:18px}
 .cell.zero{opacity:.35}
-.need{font-size:10px}
-.need span{display:inline-block;margin-right:8px}
+.need{font-size:10px;display:flex;flex:1;flex-wrap:wrap;gap:4px 8px;min-width:0}
+.need span{display:inline-block;margin-right:0;white-space:normal}
 
 /* ---------- těžba ---------- */
 #mine{position:fixed;inset:0;z-index:70;background:#000;touch-action:none}

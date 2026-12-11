@@ -177,9 +177,11 @@ const Mining = (() => {
           vx: rnd(-60, 60), vy: rnd(-60, 60), l: .5, c: ITEMS[a.t].c});
         const should = Math.min(a.tot, Math.floor(a.tot * (1 - Math.max(0, a.hp) / a.max) + 1e-6));
         while (a.given < should) {
-          if (haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) break;
-          a.given++; haul[a.t] = (haul[a.t] || 0) + 1;
-          pops.push({x: a.x, y: a.y - a.s, t: '+1 ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
+          const room = Math.floor((st.cap - haulWeight() + 1e-6) / ITEMS[a.t].w);
+          if (room < 1) break;
+          const qty = Math.min(room, Math.random() < (st.doubleOre || 0) ? 2 : 1);
+          a.given++; haul[a.t] = (haul[a.t] || 0) + qty;
+          pops.push({x: a.x, y: a.y - a.s, t: '+' + qty + ' ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
           if (performance.now() - lastCollectSfx > 110) { playSfx('collect'); lastCollectSfx = performance.now(); }
           uiHud();
         }

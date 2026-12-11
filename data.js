@@ -98,7 +98,12 @@ const SHIPS = [
   {mk:7, n:'Komodor',  spd:3.60, cap:2000, hull:700,  arm:19, atk:62,  fuel:0.74, price:340000,   tok:0},
   {mk:8, n:'Pulsar',   spd:4.40, cap:2900, hull:950,  arm:25, atk:85,  fuel:0.70, price:750000,   tok:5},
   {mk:9, n:'Kvazar',   spd:5.40, cap:4200, hull:1300, arm:32, atk:115, fuel:0.66, price:1600000,  tok:12},
-  {mk:10,n:'Monolit',  spd:6.80, cap:6000, hull:1800, arm:40, atk:160, fuel:0.60, price:3500000,  tok:25}
+  {mk:10,n:'Monolit',  spd:6.80, cap:6000, hull:1800, arm:40, atk:160, fuel:0.60, price:3500000,  tok:25},
+  {mk:11,n:'Obsidian',   spd:8.40, cap:8000,  hull:2400, arm:48, atk:210, fuel:0.57, price:7000000,   tok:30},
+  {mk:12,n:'Fénix',      spd:10.20,cap:10500, hull:3200, arm:58, atk:280, fuel:0.54, price:16000000,  tok:45},
+  {mk:13,n:'Hyperion',   spd:12.50,cap:14000, hull:4300, arm:70, atk:370, fuel:0.51, price:36000000,  tok:65},
+  {mk:14,n:'Astra',      spd:15.30,cap:19000, hull:5800, arm:84, atk:490, fuel:0.48, price:80000000,  tok:90},
+  {mk:15,n:'Nekonečno',  spd:18.80,cap:26000, hull:7800, arm:100,atk:650, fuel:0.44, price:160000000, tok:120}
 ];
 
 // upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
@@ -113,6 +118,14 @@ const UPG = {
           mats:[{iron_plate:4,battery:1},{battery:3,cable:6,titanium:2},{generator:1,obsidian:4,chip:4},{generator:2,diamond:2,obsidian:6,cpu:1},{reactor:1,diamond:4,uranium:3}]}
 };
 const UPG_MAX = 5;
+
+// Globální technologie, které se vztahují na celou flotilu.
+const TECH_MAX = 5;
+const TECH = {
+  contracts: {n:'Obchodní síť', d:'+10 % odměna ze zakázek / úroveň', cost:[2000,8000,25000,80000,250000], mats:[{cable:6,iron_plate:4},{steel:8,chip:4},{gold:8,cpu:1,battery:6},{jewel:2,cpu:3,steel:15},{warp:1,cpu:5,platinum:15}]},
+  fleetSpeed: {n:'Synchronizované motory', d:'+6 % rychlost všech lodí / úroveň', cost:[3000,10000,35000,100000,300000], mats:[{battery:8,cable:8},{generator:1,titanium:8},{li_battery:2,alloy:8,chip:5},{reactor:1,diamond:2,li_battery:3},{warp:1,helium3:4,cpu:3}]},
+  doubleOre: {n:'Dvojitý sběr', d:'+8 % šance vytěžit 2 kusy místo 1 / úroveň', cost:[4000,15000,45000,140000,400000], mats:[{drill:1,battery:4},{mlaser:1,titanium:8},{mlaser:2,diamond:2,chip:6},{reactor:1,uranium:4,helium3:2},{warp:1,ropadium:6,platinum:8}]}
+};
 
 // nepřátelé podle tieru
 const ENEMIES = [

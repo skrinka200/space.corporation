@@ -24,7 +24,7 @@ function newShip(mk, id) {
 }
 function newState() {
   const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], nid: 2,
-    printers: [{job: null}], pspd: 0, log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0}};
+    printers: [{job: null}], pspd: 0, tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0}};
   s.ships.push(newShip(1, 1));
   return s;
 }
@@ -74,6 +74,7 @@ function normalizeState() {
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
   S.orders.forEach(mig); S.ships.forEach(sh => mig(sh.m));
   S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
+  S.tech = Object.assign({contracts: 0, fleetSpeed: 0, doubleOre: 0}, S.tech);
 }
 function startSave(slot) {
   activeSaveId = slot.id; S = slot.state; normalizeState();
@@ -95,10 +96,11 @@ function deleteSave(id) {
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s) {
   const b = SHIPS[s.mk - 1], u = s.up;
-  return {mk: s.mk, name: b.n, spd: b.spd * (1 + .12 * u.eng), fuel: b.fuel * (1 - .07 * u.eng),
+  return {mk: s.mk, name: b.n, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
     cap: Math.round(b.cap * (1 + .15 * u.cargo)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
-    arm: b.arm + 2 * u.armor, atk: b.atk * (1 + .15 * u.weap), mine: 1 + (b.mk - 1) * .4};
+    arm: b.arm + 2 * u.armor, atk: b.atk * (1 + .15 * u.weap), mine: 1 + (b.mk - 1) * .4, doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0))};
 }
+const contractReward = o => Math.round(o.reward * (1 + .10 * (S?.tech?.contracts || 0)));
 const shipName = s => `Mk${s.mk} ${SHIPS[s.mk - 1].n.toUpperCase()} #${s.id}`;
 const inv = id => S.inv[id] || 0;
 function invAdd(id, n) { S.inv[id] = inv(id) + n; if (S.inv[id] <= 0) delete S.inv[id]; }
@@ -201,7 +203,7 @@ function dispatch(oid, sid) {
   if (S.money < fuel) return toast('Nemáš na palivo ' + money(fuel), 'bad');
   sfx('dispatch'); S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
   const t = travelMs(p, st), now = Date.now();
-  s.m = {p: o.p, items: o.items, reward: o.reward, tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
+  s.m = {p: o.p, items: o.items, reward: contractReward(o), tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
     encOut: Math.random() < pEnc(p) ? enemyFor(p.d) : null, encBack: Math.random() < pEnc(p) ? enemyFor(p.d) : null, outDone: false};
   S.orders = S.orders.filter(x => x.id !== oid);
   log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${itemsText(o.items)})`);
@@ -327,7 +329,7 @@ SCREENS.orders = v => {
   for (const o of list) {
     const p = PLANETS[o.p], ok = can(o), w = itemsWeight(o.items);
     h += `<div class="card ${ok ? '' : 'dim'}"><div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => orderItemHtml(x, o.id)).join('')}</div>
-      <div class="big or" style="text-align:right;padding-left:8px">${money(o.reward)}${o.tok ? `<div style="font-size:12px">+${o.tok}◈</div>` : ''}</div></div>
+      <div class="big or" style="text-align:right;padding-left:8px">${money(contractReward(o))}${o.tok ? `<div style="font-size:12px">+${o.tok}◈</div>` : ''}</div></div>
       <div class="row sp" style="font-size:10px;margin-top:2px"><span class="mut">${p.n} · ${p.sp.toUpperCase()}</span>${dng(p.d)}</div>
       <div class="row sp" style="margin-top:8px"><div style="font-size:10px"><span class="mut">${o.items.length > 1 ? o.items.length + ' DRUHY · ' : ''}${kg(w)} · vyprší </span><span class="mono" data-cd="${o.exp}"></span></div>
       <button class="btn sm ${ok ? 'or' : 'off'}" data-act="orderGo" data-id="${o.id}">${ok ? 'Přijmout' : 'Chybí zboží'}</button></div></div>`;
@@ -362,7 +364,7 @@ function orderModal(oid) {
   const o = S.orders.find(x => x.id === oid); if (!o) return;
   const p = PLANETS[o.p], w = itemsWeight(o.items);
   let h = `<div class="row sp"><h1>Vyber loď</h1><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(o.reward)} · nebezpečí ${dng(p.d)}</div></div>`;
+    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(contractReward(o))} · nebezpečí ${dng(p.d)}</div></div>`;
   const idle = S.ships.filter(s => !s.m);
   if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě.</div>`;
   for (const s of idle) {
@@ -433,7 +435,7 @@ SCREENS.work = v => {
 
 SCREENS.shop = v => {
   let h = `<div class="hd"><div><h1>Obchod</h1><div class="sub">LODĚ · UPGRADY · TRH · TOKENY</div></div></div>
-    <div class="tabs">${[['ships', 'Lodě'], ['upg', 'Upgrady'], ['mkt', 'Trh'], ['tok', 'Tokeny']].map(([k, n]) => `<button class="${ui.shop === k ? 'on' : ''}" data-act="tab" data-k="shop" data-v="${k}">${n}</button>`).join('')}</div>`;
+    <div class="tabs">${[['ships', 'Lodě'], ['upg', 'Upgrady'], ['mkt', 'Trh'], ['tok', 'Tokeny'], ['tech', 'Technologie']].map(([k, n]) => `<button class="${ui.shop === k ? 'on' : ''}" data-act="tab" data-k="shop" data-v="${k}">${n}</button>`).join('')}</div>`;
   if (ui.shop === 'ships') {
     for (const b of SHIPS) {
       const own = S.ships.filter(s => s.mk === b.mk).length, can = S.money >= b.price && S.tokens >= b.tok;
@@ -457,7 +459,17 @@ SCREENS.shop = v => {
       h += `<div class="card dim"><div class="row sp"><div><h2>${u.n}</h2><div class="sub">${u.d}</div></div><div class="big ${max ? 'or' : ''}">${max ? 'MAX' : lvl + '/' + UPG_MAX}</div></div>
         <div class="bar" style="margin-top:8px"><i style="width:${lvl / UPG_MAX * 100}%"></i></div>${body}</div>`;
     }
-  } else if (ui.shop === 'mkt') {
+  } else if (ui.shop === 'tech') {
+    h += `<div class="sub" style="margin-bottom:10px">TECHNOLOGIE PLATÍ PRO CELOU FLOTILU. Každou lze vylepšit ${TECH_MAX}×.</div>`;
+    for (const k of Object.keys(TECH)) {
+      const t = TECH[k], lvl = S.tech[k] || 0, max = lvl >= TECH_MAX;
+      let body = '';
+      if (!max) {
+        const cost = t.cost[lvl], mats = t.mats[lvl], can = S.money >= cost && hasAll(mats);
+        body = `<div class="row sp" style="margin-top:8px;align-items:flex-start">${needHtml(mats)}<button class="btn sm ${can ? 'or' : 'off'}" data-act="techUpgrade" data-k="${k}">${money(cost)}</button></div>`;
+      }
+      h += `<div class="card dim"><div class="row sp"><div><h2>${t.n}</h2><div class="sub">${t.d}</div></div><div class="big ${max ? 'or' : ''}">${max ? 'MAX' : lvl + '/' + TECH_MAX}</div></div><div class="bar" style="margin-top:8px"><i style="width:${lvl / TECH_MAX * 100}%"></i></div>${body}</div>`;
+    }  } else if (ui.shop === 'mkt') {
     h += `<div class="sub" style="margin-bottom:10px">CENY KOLÍSAJÍ. PRODEJ ZBOŽÍ V SEKCI SKLAD.</div>`;
     for (const id of MARKET) {
       const it = ITEMS[id], mul = mktMul(id), bp = buyPrice(id);
@@ -519,7 +531,14 @@ const ACT = {
   upgrade: d => { const s = S.ships.find(x => x.id === ui.fleet); if (!s || s.m) return; const k = d.k, lvl = s.up[k]; if (lvl >= UPG_MAX) return;
     const need = upMats(k, lvl + 1), c = upMoney(s, lvl + 1); if (!hasAll(need) || S.money < c) return toast('Chybí materiál nebo peníze', 'bad');
     const before = stats(s).hullMax; takeAll(need); S.money -= c; s.up[k]++; sfx('upgrade'); s.hp += stats(s).hullMax - before; toast(UPG[k].n + ' → úroveň ' + s.up[k], 'ok'); render(); },
-  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
+  techUpgrade: d => {
+    const t = TECH[d.k], lvl = S.tech[d.k] || 0;
+    if (!t || lvl >= TECH_MAX) return;
+    const cost = t.cost[lvl], mats = t.mats[lvl];
+    if (S.money < cost || !hasAll(mats)) return toast('Chybí materiál nebo peníze', 'bad');
+    takeAll(mats); S.money -= cost; S.tech[d.k] = lvl + 1;
+    save(); sfx('upgrade'); toast(t.n + ' vylepšeno na úroveň ' + (lvl + 1), 'ok'); render();
+  },  buy: d => { const n = +d.n, c = buyPrice(d.id) * n; if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; invAdd(d.id, n); sfx('purchase'); render(); },
   sell: d => { const n = Math.min(+d.n, inv(d.id)); if (!n) return; const g = sellPrice(d.id) * n; S.money += g; invAdd(d.id, -n); sfx('sale'); toast(`Prodáno za ${money(g)}`, 'ok'); render(); },
   tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.slot ? slotCost() : t.cost;
     if (t.slot && S.printers.length >= 4) return; if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
@@ -546,7 +565,7 @@ function redeemSecretCode() {
   if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
   else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
   else {
-    const ship = code.match(/^shipmk(10|[1-9])givemeship$/);
+    const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
     const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
     const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
     if (ship) {
@@ -641,7 +660,7 @@ function redeemSecretCode() {
   if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
   else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
   else {
-    const ship = code.match(/^shipmk(10|[1-9])givemeship$/);
+    const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
     const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
     const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
     if (ship) {

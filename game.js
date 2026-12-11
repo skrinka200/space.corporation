@@ -336,11 +336,29 @@ SCREENS.orders = v => {
   v.innerHTML = h;
 };
 
+function craftOrderItem(oid, itemId, batches) {
+  const order = S.orders.find(x => x.id === oid), recipe = RECIPES[itemId];
+  if (!order || !recipe || !Number.isInteger(batches) || batches < 1 || !hasAll(recipe.in, batches)) return;
+  takeAll(recipe.in, batches);
+  invAdd(itemId, recipe.out * batches);
+  save(); sfx('craft');
+  toast(`Vyrobeno ${recipe.out * batches}× ${ITEMS[itemId].n}`, 'ok');
+  render(); orderModal(oid);
+}
+function orderItemHtml(x, oid) {
+  const have = inv(x.item), missing = Math.max(0, x.qty - have), recipe = RECIPES[x.item];
+  let craftButton = '';
+  if (missing > 0 && recipe) {
+    const batches = Math.ceil(missing / recipe.out);
+    if (hasAll(recipe.in, batches)) craftButton = `<button class="btn sm or" data-act="craftOrderItem" data-o="${oid}" data-id="${x.item}" data-n="${batches}">Vyrobit ${recipe.out * batches}×</button>`;
+  }
+  return `<div class="order-item">${icon(x.item, true)}<div class="grow"><div>${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div><div class="sub">Máš ${have} / ${x.qty}</div></div>${craftButton}</div>`;
+}
 function orderModal(oid) {
   const o = S.orders.find(x => x.id === oid); if (!o) return;
   const p = PLANETS[o.p], w = itemsWeight(o.items);
   let h = `<div class="row sp"><h1>Vyber loď</h1><button class="btn sm ghost" data-act="close">✕</button></div>
-    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => `<div class="row" style="margin-top:6px">${icon(x.item, true)}<div class="grow">${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div></div>`).join('')}<div class="sub">${kg(w)} · odměna ${money(o.reward)} · nebezpečí ${dng(p.d)}</div></div>`;
+    <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(o.reward)} · nebezpečí ${dng(p.d)}</div></div>`;
   const idle = S.ships.filter(s => !s.m);
   if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě.</div>`;
   for (const s of idle) {
@@ -482,6 +500,7 @@ const ACT = {
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
   orderGo: d => orderModal(+d.id),
   dispatch: d => dispatch(+d.o, +d.s),
+  craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id), st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
   craft: d => { const r = RECIPES[d.id], n = +d.n; if (!hasAll(r.in, n)) return; takeAll(r.in, n); invAdd(d.id, r.out * n); sfx('craft'); toast(`Vyrobeno ${r.out * n}× ${ITEMS[d.id].n}`, 'ok'); render(); },

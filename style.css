@@ -183,3 +183,7 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .save-new{text-align:center;padding:16px}
 .save-new p{color:var(--dim);font-size:9px;margin-top:8px}
 @media(max-width:390px){.save-slot .row.sp{align-items:flex-start;flex-direction:column}.save-slot .btns{width:100%}}
+/* Výroba položek přímo z detailu zakázky */
+.order-item{display:flex;align-items:center;gap:8px;margin-top:6px;padding:5px 0}
+.order-item .sub{font-size:9px;margin-top:2px}
+.order-item .btn{flex:none}

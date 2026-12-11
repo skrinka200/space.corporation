@@ -73,6 +73,36 @@ const RECIPES = {
   warp:      {out:1, in:{helium3:2, platinum:2, chip:3, alloy:2}}
 };
 
+// Vybavení lodí: deset úrovní štítů, nákladních prostorů a zbraní.
+const MODULES = {};
+const MODULE_RECIPES = {
+  shield: [
+    {iron_plate:4,battery:1},{iron_plate:6,cable:3,battery:2},{steel:6,titanium:3,battery:3},
+    {steel:8,shield:1,titanium:5},{alloy:8,shield:2,generator:1},{alloy:12,li_battery:2,obsidian:5},
+    {titanium:12,reactor:1,shield:3},{platinum:8,reactor:1,diamond:2},{warp:1,platinum:12,uranium:4},
+    {warp:2,reactor:2,qcore:1,ropadium:6}
+  ],
+  cargo: [
+    {iron_plate:4,tool:1},{iron_plate:8,steel:3},{steel:8,titanium:3,tool:2},
+    {alloy:8,titanium:6,drill:1},{alloy:12,drill:2,generator:1},{titanium:12,robot:2,li_battery:2},
+    {platinum:8,robot:3,reactor:1},{platinum:12,warp:1,diamond:3},{warp:2,platinum:16,ropadium:4},
+    {warp:3,qcore:1,reactor:2,ropadium:8}
+  ],
+  weapon: [
+    {iron_plate:4,cable:2},{battery:3,cable:6,titanium:2},{steel:6,mlaser:1,chip:2},
+    {alloy:8,mlaser:2,generator:1},{obsidian:8,diamond:2,mlaser:2},{titanium:12,reactor:1,mlaser:3},
+    {platinum:8,reactor:1,uranium:3},{warp:1,platinum:12,mlaser:4},{warp:2,diamond:6,uranium:6},
+    {warp:3,qcore:1,reactor:2,ropadium:8}
+  ]
+};
+for (const [slot, prefix, color, icon, value] of [
+  ['shield','Štít','#68d9ff','▣',120],['cargo','Nákladní prostor','#ffb347','▤',120],['weapon','Zbraň','#ff6b6b','✦',150]
+]) for (let level=1; level<=10; level++) {
+  const id=`${slot}_l${level}`;
+  ITEMS[id]={n:`${prefix} úroveň ${level}`,k:icon,c:color,v:value*level*level,w:5+level*2,r:Math.min(5,Math.ceil(level/2)),t:'modul'};
+  RECIPES[id]={out:1,in:MODULE_RECIPES[slot][level-1]}; MODULES[id]={slot,level};
+}
+
 // co lze koupit na trhu za $
 const MARKET = ['stone','coal','ice','iron','copper','aluminum','silicon','titanium','lithium','obsidian','gold','platinum','diamond'];
 
@@ -88,7 +118,7 @@ const TOKEN_SHOP = [
   {id:'t_slot',  n:'3D tiskárna – další slot', d:'Tiskni více věcí najednou.', cost:null, slot:true}
 ];
 
-const SHIPS = [
+const SHIP_LEVELS = [
   {mk:1, n:'Kurýr',    spd:1.00, cap:150,  hull:100,  arm:0,  atk:5,   fuel:1.00, price:0,        tok:0},
   {mk:2, n:'Nosič',    spd:1.25, cap:260,  hull:140,  arm:2,  atk:8,   fuel:0.95, price:2500,     tok:0},
   {mk:3, n:'Skokan',   spd:1.55, cap:420,  hull:200,  arm:4,  atk:13,  fuel:0.90, price:9000,     tok:0},
@@ -105,6 +135,17 @@ const SHIPS = [
   {mk:14,n:'Astra',      spd:15.30,cap:19000, hull:5800, arm:84, atk:490, fuel:0.48, price:80000000,  tok:90},
   {mk:15,n:'Nekonečno',  spd:18.80,cap:26000, hull:7800, arm:100,atk:650, fuel:0.44, price:160000000, tok:120}
 ];
+const SHIP_ROLES = {
+  cargo:{n:'Nákladní',slots:['shield','cargo'],spd:1,cap:1.35,hull:1,arm:1,atk:.65,fuel:1},
+  defense:{n:'Obranná',slots:['shield','weapon'],spd:.9,cap:.35,hull:1.45,arm:1.55,atk:1.5,fuel:1.15},
+  mining:{n:'Těžební',slots:['cargo','weapon'],spd:1.05,cap:.8,hull:.95,arm:1,atk:1.2,fuel:.95}
+};
+const SHIPS = SHIP_LEVELS.flatMap(base => Object.entries(SHIP_ROLES).map(([role, cfg]) => ({
+  ...base, role, roleName:cfg.n, slots:cfg.slots, n:`${cfg.n} ${base.n}`,
+  spd:+(base.spd*cfg.spd).toFixed(2), cap:Math.round(base.cap*cfg.cap),
+  hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
+  price:base.mk===1?0:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok
+})));
 
 // upgrady lodí: 5 úrovní, každá potřebuje materiály ($ se škáluje podle Mk lodi)
 const UPG = {

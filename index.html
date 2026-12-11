@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=7">
+<link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
 
@@ -44,6 +44,7 @@
   <button data-act="nav" data-s="work"><i>⚙</i>DÍLNA<em id="bWork"></em></button>
   <button data-act="nav" data-s="shop"><i>◈</i>OBCHOD</button>
   <button data-act="nav" data-s="inv"><i>▣</i>SKLAD</button>
+  <button data-act="nav" data-s="ships"><i>🚀</i>LODĚ</button>
 </nav>
 
 <div id="modal" hidden></div>
@@ -63,9 +64,9 @@
   <button id="lasbtn">TĚŽIT</button>
 </div>
 
-<script src="./data.js?v=3"></script>
+<script src="./data.js?v=4"></script>
 <script src="./mining.js?v=5"></script>
-<script src="./game.js?v=12"></script>
+<script src="./game.js?v=13"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

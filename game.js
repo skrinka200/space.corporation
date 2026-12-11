@@ -16,16 +16,16 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 
 /* ---------------- stav ---------------- */
-let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, ready: false};
+let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', ready: false};
 
-function newShip(mk, id) {
-  const s = {id, mk, hp: 0, up: {eng: 0, cargo: 0, armor: 0, weap: 0}, m: null};
-  s.hp = stats(s).hullMax; return s;
+function newShip(mk, id, role='cargo') {
+  const s = {id, mk, role, hp: 0, shieldHp: 0, modules:{shield:null,cargo:null,weapon:null}, up: {eng: 0, cargo: 0, armor: 0, weap: 0}, m: null};
+  s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 function newState() {
-  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], nid: 2,
+  const s = {v: 1, money: 1000, tokens: 5, inv: {iron: 40, stone: 30, food: 6}, ships: [], orders: [], nid: 4,
     printers: [{job: null}], pspd: 0, tech: {contracts: 0, fleetSpeed: 0, doubleOre: 0}, log: [], tip: true, stats: {delivered: 0, earned: 0, kills: 0, mined: 0}};
-  s.ships.push(newShip(1, 1));
+  s.ships.push(newShip(1,1,'cargo'),newShip(1,2,'defense'),newShip(1,3,'mining'));
   return s;
 }
 function load() {
@@ -72,7 +72,12 @@ function showSaveSlots() {
 }
 function normalizeState() {
   const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
-  S.orders.forEach(mig); S.ships.forEach(sh => mig(sh.m));
+  S.orders.forEach(mig); S.ships.forEach(sh => {
+    mig(sh.m); sh.role=sh.role||'cargo'; sh.modules=Object.assign({shield:null,cargo:null,weapon:null},sh.modules);
+    sh.shieldHp=Number.isFinite(sh.shieldHp)?sh.shieldHp:0; sh.up=Object.assign({eng:0,cargo:0,armor:0,weap:0},sh.up);
+  });
+  for (const role of ['cargo','defense','mining']) if (!S.ships.some(sh=>sh.role===role)) S.ships.push(newShip(1,S.nid++,role));
+  S.ships.forEach(sh=>{ sh.shieldHp=Math.min(sh.shieldHp,stats(sh).shieldMax); if(sh.shieldHp===0 && stats(sh).shieldMax>0) sh.shieldHp=stats(sh).shieldMax; });
   S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
   S.tech = Object.assign({contracts: 0, fleetSpeed: 0, doubleOre: 0}, S.tech);
 }
@@ -95,13 +100,14 @@ function deleteSave(id) {
 
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s) {
-  const b = SHIPS[s.mk - 1], u = s.up;
+  const b = shipConfig(s), u = s.up, mod=slot=>MODULES[s.modules?.[slot]]?.level||0, shield=mod('shield'), cargo=mod('cargo'), weapon=mod('weapon');
   return {mk: s.mk, name: b.n, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
-    cap: Math.round(b.cap * (1 + .15 * u.cargo)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
-    arm: b.arm + 2 * u.armor, atk: b.atk * (1 + .15 * u.weap), mine: 1 + (b.mk - 1) * .4, doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0))};
+    cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
+    shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0))};
 }
+function shipConfig(s) { return SHIPS.find(b=>b.mk===s.mk && b.role===(s.role||'cargo')) || SHIPS.find(b=>b.mk===s.mk && b.role==='cargo') || SHIPS[0]; }
 const contractReward = o => Math.round(o.reward * (1 + .10 * (S?.tech?.contracts || 0)));
-const shipName = s => `Mk${s.mk} ${SHIPS[s.mk - 1].n.toUpperCase()} #${s.id}`;
+const shipName = s => `Mk${s.mk} ${shipConfig(s).n.toUpperCase()} #${s.id}`;
 const inv = id => S.inv[id] || 0;
 function invAdd(id, n) { S.inv[id] = inv(id) + n; if (S.inv[id] <= 0) delete S.inv[id]; }
 function hasAll(need, mul = 1) { return Object.keys(need).every(k => inv(k) >= need[k] * mul); }
@@ -119,17 +125,17 @@ function enemyFor(d) {
   const tier = clamp(d - 1 + (Math.random() < .35 ? 1 : 0), 0, 4), e = ENEMIES[tier], k = rnd(.85, 1.2);
   return {tier, n: e.n, hp: e.hp * k, atk: e.atk * k, bounty: Math.round(e.bounty * k)};
 }
-function simCombat(st, hp, en) {
-  let e = en.hp, h = hp, r = 0;
+function simCombat(st, hp, en, shieldHp=0) {
+  let e = en.hp, h = hp, sh=shieldHp, r = 0;
   while (e > 0 && h > 0 && r < 80) {
     e -= st.atk * rnd(.85, 1.15); if (e <= 0) break;
-    h -= Math.max(1, en.atk * rnd(.85, 1.15) - st.arm * .6); r++;
+    let hit=Math.max(1, en.atk * rnd(.85, 1.15) - st.arm * .6); const absorbed=Math.min(sh,hit); sh-=absorbed; hit-=absorbed; h-=hit; r++;
   }
-  return {win: e <= 0, hpLeft: Math.max(0, h)};
+  return {win: e <= 0, hpLeft: Math.max(0, h),shieldLeft:Math.max(0,sh)};
 }
-function winChance(st, hp, d) {
+function winChance(st, hp, d, shield=0) {
   let w = 0; const n = 50;
-  for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFor(d)).win) w++;
+  for (let i = 0; i < n; i++) if (simCombat(st, hp, enemyFor(d),shield).win) w++;
   return w / n;
 }
 
@@ -191,9 +197,10 @@ function tickOrders() {
 }
 
 /* mise */
-function dispatch(oid, sid) {
+function dispatch(oid, sid, escortIds=[]) {
   const o = S.orders.find(x => x.id === oid), s = S.ships.find(x => x.id === sid);
-  if (!o || !s || s.m) return;
+  if (!o || !s || s.m || s.role!=='cargo') return;
+  const escorts=escortIds.map(id=>S.ships.find(x=>x.id===id)).filter(x=>x&&x.role==='defense'&&!x.m);
   const p = PLANETS[o.p], st = stats(s);
   const miss = o.items.find(x => inv(x.item) < x.qty);
   if (miss) return toast('Nemáš dost: ' + ITEMS[miss.item].n, 'bad');
@@ -203,20 +210,36 @@ function dispatch(oid, sid) {
   if (S.money < fuel) return toast('Nemáš na palivo ' + money(fuel), 'bad');
   sfx('dispatch'); S.money -= fuel; o.items.forEach(x => invAdd(x.item, -x.qty));
   const t = travelMs(p, st), now = Date.now();
-  s.m = {p: o.p, items: o.items, reward: contractReward(o), tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel,
+  s.m = {p: o.p, items: o.items, reward: contractReward(o), tok: o.tok, t0: now, tOut: now + t, tBack: now + t * 2, fuel, escortIds:escorts.map(x=>x.id),
     encOut: Math.random() < pEnc(p) ? enemyFor(p.d) : null, encBack: Math.random() < pEnc(p) ? enemyFor(p.d) : null, outDone: false};
+  escorts.forEach(x=>{x.m={escortOf:s.id};});
   S.orders = S.orders.filter(x => x.id !== oid);
-  log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${itemsText(o.items)})`);
-  closeModal(); toast('Loď vyslána k ' + p.n, 'ok'); render();
+  log(`<b>${shipName(s)}</b> vyrazila k ${p.n} (${itemsText(o.items)})${escorts.length?' s '+escorts.length+' obrannou lodí/loďmi':''}`);
+  closeModal(); toast('Loď vyslána k ' + p.n+(escorts.length?' s doprovodem':''), 'ok'); render();
+}
+function convoyCombat(cargo,m,st,enemy) {
+  const escorts=(m.escortIds||[]).map(id=>S.ships.find(x=>x.id===id)).filter(Boolean);
+  const es=escorts.map(x=>stats(x));
+  const total={atk:st.atk+es.reduce((a,x)=>a+x.atk*.75,0),arm:st.arm+es.reduce((a,x)=>a+x.arm*.35,0)};
+  let hp=cargo.hp+escorts.reduce((a,x)=>a+x.hp,0), shield=(cargo.shieldHp||0)+escorts.reduce((a,x)=>a+(x.shieldHp||0),0);
+  const r=simCombat(total,hp,enemy,shield), maxHp=st.hullMax+escorts.reduce((a,x,i)=>a+es[i].hullMax,0), maxShield=st.shieldMax+escorts.reduce((a,x,i)=>a+es[i].shieldMax,0);
+  const hullLeft=Math.max(0,r.hpLeft), shieldLeft=Math.max(0,r.shieldLeft);
+  // Damage first depletes escort ships, leaving the cargo ship protected.
+  let left=hullLeft;
+  for(let i=escorts.length-1;i>=0;i--){const x=escorts[i],cap=es[i].hullMax;x.hp=Math.min(cap,left);left-=x.hp;}
+  cargo.hp=Math.min(st.hullMax,left);
+  let sh=shieldLeft; for(let i=escorts.length-1;i>=0;i--){const x=escorts[i],cap=es[i].shieldMax;x.shieldHp=Math.min(cap,sh);sh-=x.shieldHp;}
+  cargo.shieldHp=Math.min(st.shieldMax,sh);
+  return {...r,hpLeft:cargo.hp,shieldLeft:cargo.shieldHp,crewDown:hullLeft<maxHp*.3};
 }
 function tickShips() {
   const now = Date.now(); let ch = false;
   for (const s of S.ships) {
-    const m = s.m; if (!m) continue; const st = stats(s), p = PLANETS[m.p];
+    const m = s.m; if (!m || m.escortOf) continue; const st = stats(s), p = PLANETS[m.p];
     if (!m.outDone && now >= m.tOut) {
       m.outDone = true; ch = true; let lost = false;
       if (m.encOut) {
-        const r = simCombat(st, s.hp, m.encOut);
+        const r = convoyCombat(s,m,st,m.encOut);
         if (r.win) { sfx('combatWin'); s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encOut.bounty; S.stats.kills++;
           log(`<b>${shipName(s)}</b> porazila: ${m.encOut.n} (+${money(m.encOut.bounty)})`); toast(`Souboj vyhrán: ${m.encOut.n} +${money(m.encOut.bounty)}`, 'ok'); }
         else { sfx('combatFail'); s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); lost = true;
@@ -232,11 +255,13 @@ function tickShips() {
     if (m.outDone && now >= m.tBack) {
       ch = true;
       if (m.encBack) {
-        const r = simCombat(st, s.hp, m.encBack);
+        const r = convoyCombat(s,m,st,m.encBack);
         if (r.win) { s.hp = Math.max(1, Math.round(r.hpLeft)); S.money += m.encBack.bounty; S.stats.kills++;
           log(`<b>${shipName(s)}</b> cestou zpět porazila: ${m.encBack.n} (+${money(m.encBack.bounty)})`); }
         else { s.hp = Math.max(1, Math.ceil(st.hullMax * .1)); log(`<b>${shipName(s)}</b> byla cestou zpět těžce poškozena`); }
       }
+      s.shieldHp=stats(s).shieldMax;
+      for(const id of m.escortIds||[]){const e=S.ships.find(x=>x.id===id);if(e){e.m=null;e.shieldHp=stats(e).shieldMax;}}
       s.m = null; sfx('return'); toast(shipName(s) + ' je zpět v hangáru');
     }
   }
@@ -264,6 +289,13 @@ function closeModal() { $('#modal').hidden = true; $('#modal').innerHTML = ''; }
 function needHtml(need, mul = 1) {
   return `<div class="need">${Object.keys(need).map(k => { const n = need[k] * mul, ok = inv(k) >= n;
     return `<span class="${ok ? 'ok' : 'bad'}">${ITEMS[k].n} ${inv(k)}/${n}</span>`; }).join('')}</div>`;
+}
+function moduleSlotHtml(s,slot) {
+  const installed=s.modules?.[slot], options=Object.keys(MODULES).filter(id=>MODULES[id].slot===slot && (inv(id)>0 || id===installed));
+  const title={shield:'Štít',cargo:'Nákladní prostor',weapon:'Zbraň'}[slot];
+  return `<div class="module-slot"><div class="row sp"><b>${title}</b><span class="mut">${installed?ITEMS[installed].n:'Prázdný slot'}</span></div>
+    <div class="row" style="margin-top:6px;gap:6px"><select id="equip-${s.id}-${slot}" class="module-select"><option value="">${installed?'Odebrat vybavení':'Vyber modul'}</option>${options.map(id=>`<option value="${id}" ${id===installed?'selected':''}>${ITEMS[id].n} · máš ${inv(id)}</option>`).join('')}</select>
+    <button class="btn sm or" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-sel="equip-${s.id}-${slot}">Použít</button></div></div>`;
 }
 
 /* ---------------- obrazovky ---------------- */
@@ -304,9 +336,11 @@ SCREENS.map = v => {
   h += `<div class="sec">Flotila</div>`;
   for (const s of S.ships) {
     const st = stats(s); let status, bar = '';
-    if (s.m) { const p2 = PLANETS[s.m.p], now = Date.now();
-      if (!s.m.outDone) { status = `<span class="or">→ ${p2.n}</span> <span class="mut">dorazí za</span> <span data-cd="${s.m.tOut}" class="mono"></span>`; bar = `<div class="bar" style="margin-top:6px"><i data-pr="${s.m.t0},${s.m.tOut}"></i></div>`; }
-      else { status = `<span class="or">← návrat</span> <span class="mut">za</span> <span data-cd="${s.m.tBack}" class="mono"></span>`; bar = `<div class="bar w" style="margin-top:6px"><i data-pr="${s.m.tOut},${s.m.tBack}"></i></div>`; }
+    if (s.m) { const mission=s.m.escortOf?S.ships.find(x=>x.id===s.m.escortOf)?.m:s.m;
+      if(s.m.escortOf) status=`<span class="or">DOPROVÁZÍ NÁKLADNÍ LOĎ #${s.m.escortOf}</span>`;
+      else if(mission) {const p2=PLANETS[mission.p];
+      if (!mission.outDone) { status = `<span class="or">→ ${p2.n}</span> <span class="mut">dorazí za</span> <span data-cd="${mission.tOut}" class="mono"></span>`; bar = `<div class="bar" style="margin-top:6px"><i data-pr="${mission.t0},${mission.tOut}"></i></div>`; }
+      else { status = `<span class="or">← návrat</span> <span class="mut">za</span> <span data-cd="${mission.tBack}" class="mono"></span>`; bar = `<div class="bar w" style="margin-top:6px"><i data-pr="${mission.tOut},${mission.tBack}"></i></div>`; } }
     } else status = `<span class="ok">V HANGÁRU</span>`;
     const hpPct = s.hp / st.hullMax * 100, dmg = st.hullMax - s.hp;
     h += `<div class="card ${s.m ? '' : 'dim'}"><div class="row sp"><div class="grow"><div class="big">${shipName(s)}</div><div style="font-size:11px;margin-top:3px">${status}</div></div>
@@ -365,12 +399,15 @@ function orderModal(oid) {
   const p = PLANETS[o.p], w = itemsWeight(o.items);
   let h = `<div class="row sp"><h1>Vyber loď</h1><button class="btn sm ghost" data-act="close">✕</button></div>
     <div class="card"><div class="big">→ ${p.n}</div>${o.items.map(x => orderItemHtml(x, o.id)).join("")}<div class="sub">${kg(w)} · odměna ${money(contractReward(o))} · nebezpečí ${dng(p.d)}</div></div>`;
-  const idle = S.ships.filter(s => !s.m);
-  if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě.</div>`;
+  const idle = S.ships.filter(s => s.role==='cargo'&&!s.m);
+  const escortShips=S.ships.filter(s=>s.role==='defense'&&!s.m);
+  if (!idle.length) h += `<div class="empty">Nemáš volnou nákladní loď.</div>`;
+  if(escortShips.length) h+=`<div class="sec">Obranný doprovod (nepovinný)</div><div class="card escort-list">${escortShips.map(x=>`<label><input type="checkbox" data-escort value="${x.id}"> ${shipName(x)} · útok ${stats(x).atk.toFixed(0)} · štít ${Math.round(x.shieldHp||0)}/${stats(x).shieldMax}</label>`).join('')}</div>`;
   for (const s of idle) {
     const st = stats(s), t = travelMs(p, st) * 2, fuel = fuelCost(p, st);
     const fits = w <= st.cap, hpOk = s.hp >= st.hullMax * .3, fOk = S.money >= fuel;
-    let chance = 1; if (p.d > 0) chance = 1 - pEnc(p) * (1 - winChance(st, s.hp, p.d));
+    const escortPower=escortShips.reduce((a,x)=>a+stats(x).atk*.75,0);
+    let chance = 1; if (p.d > 0) chance = 1 - pEnc(p) * (1 - winChance({...st,atk:st.atk+escortPower,arm:st.arm+escortShips.reduce((a,x)=>a+stats(x).arm*.35,0)}, s.hp+escortShips.reduce((a,x)=>a+x.hp,0), p.d,(s.shieldHp||0)+escortShips.reduce((a,x)=>a+(x.shieldHp||0),0)));
     const col = chance > .85 ? 'ok' : chance > .55 ? 'or' : 'bad';
     const good = fits && hpOk && fOk;
     h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big">${shipName(s)}</div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>
@@ -385,7 +422,7 @@ SCREENS.mine = v => {
     <div class="card dim"><div class="log"><div><b>Levý palec</b> – joystick, loď se řídí táhnutím.</div><div><b>TĚŽIT</b> – drž u asteroidu (laser míří na nejbližší).</div>
     <div>Rudy: ${Object.keys(ITEMS).filter(k => ITEMS[k].t === 'ruda').map(k => `<span style="color:${ITEMS[k].c}">${ITEMS[k].n}</span>`).join(' · ')}</div>
     <div>Platina, diamant, uran, hélium-3 a hlavně <b>ropadium</b> jsou vzácné – hledej je na radaru. Ropadium má šanci dát token ◈.</div></div></div><div class="sec">Vyber loď</div>`;
-  const idle = S.ships.filter(s => !s.m);
+  const idle = S.ships.filter(s => s.role==='mining'&&!s.m);
   if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě s objednávkou.</div>`;
   for (const s of idle) {
     const st = stats(s);
@@ -395,19 +432,39 @@ SCREENS.mine = v => {
   v.innerHTML = h;
 };
 
+SCREENS.ships = v => {
+  const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
+  let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">15 MK · 3 ROLE</span></div>`;
+  for(const role of ['cargo','defense','mining']){
+    const list=S.ships.filter(s=>s.role===role);h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
+    for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
+      h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${shipConfig(s).roleName}</span></div>
+        <div class="sub" style="margin-top:6px">${role==='cargo'?`NÁKLAD ${st.cap} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${st.cap} kg · LASER ×${st.mine.toFixed(1)}`}</div>
+        ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}</div>`;
+    }
+  }
+  v.innerHTML=h;
+};
+
 SCREENS.work = v => {
   const busy = S.printers.filter(p => p.job).length;
   let h = `<div class="hd"><div><h1>Dílna</h1><div class="sub">CRAFT · 3D TISK</div></div><span class="tag">${busy}/${S.printers.length} TISK</span></div>
-    <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'print' ? 'on' : ''}" data-act="tab" data-k="work" data-v="print">3D tiskárny</button></div>`;
+    <div class="tabs"><button class="${ui.work === 'craft' ? 'on' : ''}" data-act="tab" data-k="work" data-v="craft">Craft</button><button class="${ui.work === 'modules' ? 'on' : ''}" data-act="tab" data-k="work" data-v="modules">Moduly lodí</button><button class="${ui.work === 'print' ? 'on' : ''}" data-act="tab" data-k="work" data-v="print">3D tiskárny</button></div>`;
   if (ui.work === 'craft') {
     let lastT = '';
-    for (const id of Object.keys(RECIPES)) {
+    for (const id of Object.keys(RECIPES).filter(id=>!MODULES[id])) {
       const r = RECIPES[id], it = ITEMS[id], can = hasAll(r.in), max = Math.min(...Object.keys(r.in).map(k => Math.floor(inv(k) / r.in[k])));
       if (it.t !== lastT) { lastT = it.t; h += `<div class="sec">${it.t}</div>`; }
       h += `<div class="card ${can ? '' : 'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="row sp"><div class="big">${it.n.toUpperCase()}</div><span class="mut" style="font-size:10px">máš ${inv(id)}</span></div>
         <div class="sub">VÝSTUP ${r.out}× · ${it.t} · ${money(it.v)}/ks</div></div></div>
         <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<div class="btns" style="flex:none"><button class="btn sm ${can ? 'or' : 'off'}" data-act="craft" data-id="${id}" data-n="1">×1</button>
         <button class="btn sm ${max >= 2 ? '' : 'off'}" data-act="craft" data-id="${id}" data-n="${Math.max(1, max)}">MAX ${max > 0 ? max : ''}</button></div></div></div>`;
+    }
+  } else if(ui.work==='modules') {
+    h+=`<div class="sub" style="margin-bottom:10px">Vyrob moduly a nasaď je na lodi v záložce LODĚ. Každý typ má 10 úrovní.</div>`;
+    for(const id of Object.keys(MODULES)){const r=RECIPES[id],it=ITEMS[id],can=hasAll(r.in);const kind=MODULES[id].slot;
+      h+=`<div class="card ${can?'':'dim'}"><div class="row">${icon(id)}<div class="grow"><div class="big">${it.n.toUpperCase()}</div><div class="sub">${{shield:'Zvyšuje štít a odolnost',cargo:'Zvyšuje nákladní prostor',weapon:'Zvyšuje útok a těžební výkon'}[kind]} · máš ${inv(id)}</div></div></div>
+      <div class="row sp" style="margin-top:8px">${needHtml(r.in)}<button class="btn sm ${can?'or':'off'}" data-act="craft" data-id="${id}" data-n="1">Vyrobit</button></div></div>`;
     }
   } else {
     S.printers.forEach((pr, i) => {
@@ -437,13 +494,14 @@ SCREENS.shop = v => {
   let h = `<div class="hd"><div><h1>Obchod</h1><div class="sub">LODĚ · UPGRADY · TRH · TOKENY</div></div></div>
     <div class="tabs">${[['ships', 'Lodě'], ['upg', 'Upgrady'], ['mkt', 'Trh'], ['tok', 'Tokeny'], ['tech', 'Technologie']].map(([k, n]) => `<button class="${ui.shop === k ? 'on' : ''}" data-act="tab" data-k="shop" data-v="${k}">${n}</button>`).join('')}</div>`;
   if (ui.shop === 'ships') {
-    for (const b of SHIPS) {
-      const own = S.ships.filter(s => s.mk === b.mk).length, can = S.money >= b.price && S.tokens >= b.tok;
+    h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
+    for (const b of SHIPS.filter(x=>x.role===ui.shipRole)) {
+      const own = S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok;
       h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic" style="width:46px;height:46px;font-size:15px;color:var(--or);border-color:var(--or)">Mk${b.mk}</div>
         <div class="grow"><div class="row sp"><div class="big">${b.n.toUpperCase()}</div>${own ? `<span class="tag w">MÁŠ ${own}×</span>` : ''}</div>
         <div class="sub" style="line-height:1.6">RYCHLOST ×${b.spd.toFixed(2)} · NOSNOST ${b.cap} kg<br>TRUP ${b.hull} · ODOLNOST ${b.arm} · ÚTOK ${b.atk} · PALIVO ×${b.fuel.toFixed(2)}</div></div></div>
         <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
-        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}">${b.price === 0 ? 'Startovní' : 'Koupit'}</button></div></div>`;
+        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.role}">${b.price === 0 ? 'Startovní' : 'Koupit'}</button></div></div>`;
     }
   } else if (ui.shop === 'upg') {
     if (ui.fleet == null || !S.ships.find(s => s.id === ui.fleet)) ui.fleet = S.ships[0].id;
@@ -515,7 +573,7 @@ const ACT = {
   tipOff: () => { S.tip = false; render(); },
   filterPlanet: d => { ui.filter = d.id === '' ? null : +d.id; ui.screen = 'orders'; render(); $('#view').scrollTop = 0; },
   orderGo: d => orderModal(+d.id),
-  dispatch: d => dispatch(+d.o, +d.s),
+  dispatch: d => dispatch(+d.o, +d.s, $$('#modal [data-escort]:checked').map(x=>+x.value)),
   craftOrderItem: d => craftOrderItem(+d.o, d.id, +d.n),
   repair: d => { const s = S.ships.find(x => x.id === +d.id), st = stats(s), c = Math.ceil((st.hullMax - s.hp) * 1.5);
     if (S.money < c) return toast('Nemáš ' + money(c), 'bad'); S.money -= c; s.hp = st.hullMax; sfx('repair'); toast('Loď opravena', 'ok'); render(); },
@@ -526,8 +584,13 @@ const ACT = {
   finishPrint: d => { const pr = S.printers[+d.i], c = +d.c; if (!pr || !pr.job) return; if (S.tokens < c) return toast('Chybí tokeny ◈', 'bad');
     S.tokens -= c; pr.job.t1 = Date.now(); tickPrint(); render(); },
   pspd: () => { if (S.pspd >= 5 || S.money < pspdCost()) return; S.money -= pspdCost(); S.pspd++; sfx('upgrade'); toast('Tiskárny zrychleny', 'ok'); render(); },
-  buyShip: d => { const b = SHIPS[+d.mk - 1]; if (!b.price) return; if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
-    S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
+  buyShip: d => { const b = SHIPS.find(x=>x.mk===+d.mk&&x.role===d.role); if (!b||!b.price) return; if (S.money < b.price || S.tokens < b.tok) return toast('Nemáš dost prostředků', 'bad');
+    S.money -= b.price; S.tokens -= b.tok; S.ships.push(newShip(b.mk, S.nid++,b.role)); sfx('purchase'); toast(`Koupena loď Mk${b.mk} ${b.n}`, 'ok'); log(`Koupena loď <b>Mk${b.mk} ${b.n}</b>`); render(); },
+  moduleEquip: d => {const s=S.ships.find(x=>x.id===+d.id),slot=d.slot,sel=$('#'+d.sel),id=sel?.value||null;if(!s||s.m||!shipConfig(s).slots.includes(slot))return;
+    if(id&&(!MODULES[id]||MODULES[id].slot!==slot||inv(id)<1))return toast('Modul nelze nasadit','bad');const old=s.modules[slot];if(old===id)return;
+    if(id)invAdd(id,-1);if(old)invAdd(old,1);s.modules[slot]=id;
+    if(slot==='shield'){const before=stats(s).shieldMax;s.shieldHp=Math.min(before,(s.shieldHp||0)+(before-(MODULES[old]?.level||0)*35));}
+    save();sfx('upgrade');toast(id?'Modul nasazen':'Modul odebrán','ok');render();},
   upgrade: d => { const s = S.ships.find(x => x.id === ui.fleet); if (!s || s.m) return; const k = d.k, lvl = s.up[k]; if (lvl >= UPG_MAX) return;
     const need = upMats(k, lvl + 1), c = upMoney(s, lvl + 1); if (!hasAll(need) || S.money < c) return toast('Chybí materiál nebo peníze', 'bad');
     const before = stats(s).hullMax; takeAll(need); S.money -= c; s.up[k]++; sfx('upgrade'); s.hp += stats(s).hullMax - before; toast(UPG[k].n + ' → úroveň ' + s.up[k], 'ok'); render(); },
@@ -543,7 +606,7 @@ const ACT = {
   tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.slot ? slotCost() : t.cost;
     if (t.slot && S.printers.length >= 4) return; if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
     S.tokens -= c; sfx('purchase'); if (t.slot) S.printers.push({job: null}); else for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
-  mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m) return;
+  mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.role!=='mining') return;
     Mining.start(stats(s), shipName(s), (haul, tok) => {
       let n = 0, parts = [];
       for (const k in haul) { invAdd(k, haul[k]); n += haul[k]; parts.push(haul[k] + '× ' + ITEMS[k].n); }
@@ -571,7 +634,7 @@ function redeemSecretCode() {
     if (ship) {
       const mk = Number(ship[1]);
       S.ships.push(newShip(mk, S.nid++));
-      message = `Přidána loď Mk${mk} ${SHIPS[mk - 1].n}`;
+      message = `Přidána loď Mk${mk} ${shipConfig({mk,role:'cargo'}).n}`;
     } else if (material && ITEMS[material[1]] && ITEMS[material[1]].t === 'ruda') {
       invAdd(material[1], 10);
       message = `+10× ${ITEMS[material[1]].n}`;
@@ -634,7 +697,7 @@ function drawMap(t) {
   c.fillStyle = '#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
   const now = Date.now();
   // lodě
-  for (const s of S.ships) if (s.m) {
+  for (const s of S.ships) if (s.m && !s.m.escortOf) {
     const m = s.m, p = PLANETS[m.p]; let f = !m.outDone ? (now - m.t0) / (m.tOut - m.t0) : 1 - (now - m.tOut) / (m.tBack - m.tOut); f = clamp(f, 0, 1);
     const [px, py] = pos(p.r, p.a), [fx, fy] = pos(p.r * f, p.a);
     c.strokeStyle = 'rgba(255,90,0,.55)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
@@ -649,34 +712,6 @@ function drawMap(t) {
     if (S.orders.some(o => o.p === p.id)) { c.fillStyle = '#ff5a00'; c.fillRect(x + 5, y - 8, 4, 4); }
     if (sel) { c.fillStyle = '#fff'; c.font = 'bold 9px ui-monospace,monospace'; const tx = x > w * .6 ? x - 14 - c.measureText(p.n).width : x + 14; c.fillText(p.n, tx, y + 3); }
   }
-}
-function redeemSecretCode() {
-  const input = $('#secretCode');
-  if (!input) return;
-  const code = input.value.trim().toLowerCase();
-  let message = '';
-  const moneyCode = code.match(/^money([0-9]+)givemeusd$/);
-  const amount = moneyCode ? Number(moneyCode[1]) : 0;
-  if (moneyCode && Number.isSafeInteger(amount) && amount > 0) { S.money += amount; message = '+' + money(amount); }
-  else if (code === 'token5givemetokens') { S.tokens += 5; message = '+5 tokenů'; }
-  else {
-    const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
-    const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
-    const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
-    if (ship) {
-      const mk = Number(ship[1]);
-      S.ships.push(newShip(mk, S.nid++));
-      message = `Přidána loď Mk${mk} ${SHIPS[mk - 1].n}`;
-    } else if (material && ITEMS[material[1]] && ITEMS[material[1]].t === 'ruda') {
-      invAdd(material[1], 10);
-      message = `+10× ${ITEMS[material[1]].n}`;
-    } else if (item && ITEMS[item[1]] && ITEMS[item[1]].t !== 'ruda') {
-      invAdd(item[1], 1);
-      message = `+1× ${ITEMS[item[1]].n}`;
-    }
-  }
-  if (!message) return toast('Tento kód neznám.', 'bad');
-  save(); render(); toast('Kód použit: ' + message, 'ok');
 }
 document.addEventListener('click', e => {
   if (e.target.id !== 'mapc') return;

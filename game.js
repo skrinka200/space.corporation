@@ -326,8 +326,7 @@ SCREENS.orders = v => {
   if (!list.length) h += `<div class="empty">Pro tuto planetu teď nejsou žádné zakázky.<br>Nové přibývají průběžně.</div>`;
   for (const o of list) {
     const p = PLANETS[o.p], ok = can(o), w = itemsWeight(o.items);
-    h += `<div class="card ${ok ? '' : 'dim'}"><div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => { const e = inv(x.item) >= x.qty;
-      return `<div class="row" style="margin-bottom:5px">${icon(x.item, true)}<div class="big grow">${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div><b class="${e ? 'ok' : 'bad'}" style="font-size:10px">${inv(x.item)}/${x.qty}</b></div>`; }).join('')}</div>
+    h += `<div class="card ${ok ? '' : 'dim'}"><div class="row sp" style="align-items:flex-start"><div class="grow">${o.items.map(x => orderItemHtml(x, o.id)).join('')}</div>
       <div class="big or" style="text-align:right;padding-left:8px">${money(o.reward)}${o.tok ? `<div style="font-size:12px">+${o.tok}◈</div>` : ''}</div></div>
       <div class="row sp" style="font-size:10px;margin-top:2px"><span class="mut">${p.n} · ${p.sp.toUpperCase()}</span>${dng(p.d)}</div>
       <div class="row sp" style="margin-top:8px"><div style="font-size:10px"><span class="mut">${o.items.length > 1 ? o.items.length + ' DRUHY · ' : ''}${kg(w)} · vyprší </span><span class="mono" data-cd="${o.exp}"></span></div>
@@ -348,9 +347,14 @@ function craftOrderItem(oid, itemId, batches) {
 function orderItemHtml(x, oid) {
   const have = inv(x.item), missing = Math.max(0, x.qty - have), recipe = RECIPES[x.item];
   let craftButton = '';
-  if (missing > 0 && recipe) {
+  if (!recipe) {
+    craftButton = '<button class="btn sm off" type="button" disabled title="Tuto surovinu nelze vyrobit">Vyrobit</button>';
+  } else if (missing <= 0) {
+    craftButton = '<button class="btn sm off" type="button" disabled title="Potřebné množství už máš">Vyrobit</button>';
+  } else {
     const batches = Math.ceil(missing / recipe.out);
     if (hasAll(recipe.in, batches)) craftButton = `<button class="btn sm or" data-act="craftOrderItem" data-o="${oid}" data-id="${x.item}" data-n="${batches}">Vyrobit ${recipe.out * batches}×</button>`;
+    else craftButton = '<button class="btn sm off" type="button" disabled title="Chybí suroviny na výrobu">Vyrobit</button>';
   }
   return `<div class="order-item">${icon(x.item, true)}<div class="grow"><div>${x.qty}× ${ITEMS[x.item].n.toUpperCase()}</div><div class="sub">Máš ${have} / ${x.qty}</div></div>${craftButton}</div>`;
 }

@@ -4,7 +4,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const sfx = kind => { if (window.SPACECO_SFX) window.SPACECO_SFX.play(kind); };
-const SAVE = 'spaceco_v1';
+const SAVE = 'spaceco_v1', SAVES = 'spaceco_saves_v1', MAX_SAVES = 8;
+let activeSaveId = null;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -31,7 +32,65 @@ function load() {
   try { const t = localStorage.getItem(SAVE); if (t) { const o = JSON.parse(t); if (o && o.v === 1) return o; } } catch (e) {}
   return null;
 }
-function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
+function readSaveSlots() {
+  try {
+    const raw = localStorage.getItem(SAVES);
+    if (raw !== null) {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(x => x && x.id && x.state && x.state.v === 1).slice(0, MAX_SAVES) : [];
+    }
+  } catch (e) { return []; }
+  const legacy = load();
+  if (!legacy) return [];
+  const migrated = [{id: 'legacy', name: 'Pozice 1', created: Date.now(), updated: Date.now(), state: legacy}];
+  try { localStorage.setItem(SAVES, JSON.stringify(migrated)); } catch (e) {}
+  return migrated;
+}
+function writeSaveSlots(slots) { try { localStorage.setItem(SAVES, JSON.stringify(slots.slice(0, MAX_SAVES))); } catch (e) {} }
+function save() {
+  if (!S || !activeSaveId) return;
+  try {
+    const slots = readSaveSlots(), slot = slots.find(x => x.id === activeSaveId);
+    if (slot) { slot.state = S; slot.updated = Date.now(); writeSaveSlots(slots); }
+    localStorage.setItem(SAVE, JSON.stringify(S));
+  } catch (e) {}
+}
+function showSaveSlots() {
+  if (S && activeSaveId) save();
+  S = null; activeSaveId = null;
+  $('#nav').style.display = 'none';
+  $('#gearButton').hidden = true;
+  const slots = readSaveSlots();
+  let html = `<div class="hd"><div><h1>Uložené hry</h1><div class="sub">VYBER POZICI NEBO ZAČNI NOVOU HRU · MAX ${MAX_SAVES}</div></div></div>`;
+  if (slots.length) {
+    html += slots.map((slot, i) => `<div class="card save-slot"><div class="row sp"><div><h2>${slot.name || 'Pozice ' + (i + 1)}</h2><div class="sub">${money(slot.state.money || 0)} · ${slot.state.ships.length} lodí · uloženo ${new Date(slot.updated || slot.created || Date.now()).toLocaleString('cs-CZ')}</div></div><div class="btns"><button class="btn or sm" data-save-action="load" data-id="${slot.id}">Načíst</button><button class="btn ghost sm" data-save-action="delete" data-id="${slot.id}">Smazat</button></div></div></div>`).join('');
+  } else {
+    html += `<div class="card save-empty">Zatím nemáš žádnou uloženou hru. Vytvoř si pozici a tvůj postup se bude ukládat automaticky.</div>`;
+  }
+  html += `<div class="card save-new"><button class="btn or" data-save-action="new" ${slots.length >= MAX_SAVES ? 'disabled' : ''}>＋ Nová hra</button><p>${slots.length}/${MAX_SAVES} uložených pozic</p></div>`;
+  $('#view').innerHTML = html;
+}
+function normalizeState() {
+  const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
+  S.orders.forEach(mig); S.ships.forEach(sh => mig(sh.m));
+  S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
+}
+function startSave(slot) {
+  activeSaveId = slot.id; S = slot.state; normalizeState();
+  ui.screen = 'map'; ui.sel = null; ui.fleet = null;
+  $('#nav').style.display = ''; $('#gearButton').hidden = false;
+  tickShips(); tickPrint(); tickOrders(); render(); save();
+}
+function createSave() {
+  const slots = readSaveSlots();
+  if (slots.length >= MAX_SAVES) { toast('Můžeš mít nejvýše ' + MAX_SAVES + ' uložených her.', 'bad'); return; }
+  const now = Date.now(), slot = {id: now.toString(36) + Math.random().toString(36).slice(2, 7), name: 'Pozice ' + (slots.length + 1), created: now, updated: now, state: newState()};
+  slots.push(slot); writeSaveSlots(slots); startSave(slot);
+}
+function deleteSave(id) {
+  if (!confirm('Opravdu smazat tuto uloženou pozici?')) return;
+  writeSaveSlots(readSaveSlots().filter(x => x.id !== id)); showSaveSlots();
+}
 
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s) {
@@ -213,7 +272,9 @@ SCREENS.settings = v => {
   v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
     <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
-    <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Vrátí hru na začátek a odstraní uložený postup.</p></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Uložené pozice</h2><p>Vytvoř a načti až osm různých herních pozic.</p></div>
+    <button class="btn ghost" data-act="saveMenu">Zobrazit pozice</button></div></div>
+    <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Smaže všechny uložené pozice. Tuto akci nelze vrátit.</p></div>
     <button class="btn ghost" data-act="reset">Smazat postup</button></div></div>
     <div class="card settings-card"><h2>Tajný kód</h2><p>Kód můžeš použít opakovaně. Odměna se přidá do hry hned po zadání.</p>
     <div class="code-entry"><input id="secretCode" type="text" maxlength="64" placeholder="Zadej tajný kód" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -449,7 +510,8 @@ const ACT = {
       render(); }); },
   sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
   redeemCode: () => redeemSecretCode(),
-  reset: () => { if (confirm('Opravdu smazat veškerý postup?')) { try { localStorage.removeItem(SAVE); } catch (e) {} S = null; location.reload(); } }
+  saveMenu: () => showSaveSlots(),
+  reset: () => { if (confirm('Opravdu smazat všechny uložené pozice?')) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVES); } catch (e) {} S = null; activeSaveId = null; showSaveSlots(); } }
 };
 function redeemSecretCode() {
   const input = $('#secretCode');
@@ -480,6 +542,13 @@ function redeemSecretCode() {
   save(); render(); toast('Kód použit: ' + message, 'ok');
 }
 document.addEventListener('click', e => {
+  const sb = e.target.closest('[data-save-action]');
+  if (sb) {
+    if (sb.dataset.saveAction === 'new') createSave();
+    else if (sb.dataset.saveAction === 'load') { const slot = readSaveSlots().find(x => x.id === sb.dataset.id); if (slot) startSave(slot); }
+    else if (sb.dataset.saveAction === 'delete') deleteSave(sb.dataset.id);
+    return;
+  }
   const b = e.target.closest('[data-act]');
   if (b && ACT[b.dataset.act]) { ACT[b.dataset.act](b.dataset, b); return; }
   if (e.target.id === 'modal') closeModal();
@@ -593,13 +662,9 @@ function boot() {
 }
 
 function init() {
-  S = load() || newState();
-  // doplnění případně chybějících polí
-  const mig = o => { if (o && !o.items) { o.items = [{item: o.item, qty: o.qty}]; delete o.item; delete o.qty; } };
-  S.orders.forEach(mig); S.ships.forEach(sh => mig(sh.m));
-  S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
-  tickShips(); tickPrint(); tickOrders();
-  render(); boot();
+  readSaveSlots();
+  showSaveSlots();
+  boot();
   setInterval(tick, 500); setInterval(save, 4000);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else tick(); });

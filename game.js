@@ -385,6 +385,14 @@ SCREENS.settings = v => {
     <div class="card settings-card"><h2>Barva rozhraní</h2><p>Výchozí je oranžová. Vyber si vlastní barvu nebo zvol libovolnou přes paletu.</p>
     <div class="swatches">${ACCENTS.map(([c, n]) => `<button class="swatch ${SPACECO_THEME.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="accent" data-c="${c}"></button>`).join('')}
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
+    <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
+    <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">VZHLED</span><div><b>Tmavý a světlý režim</b><p>Vzhled si můžeš přepnout v nastavení. Volba se ukládá.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">KÓDY</span><div><b>Jednorázové bonusy</b><p>100 různých kódů dává vlastní částku peněz a surovinový bonus. Napiš <code>(codes)</code> pro jejich seznam.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">KONTRAKTY</span><div><b>Nebezpečné zakázky</b><p>Velké dodávky na vzdálené planety mohou přilákat silnější piráty. Obranný doprovod se hodí.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">FLOTILA</span><div><b>Nákladní, obranné a těžební lodě</b><p>Vyráběj deset úrovní štítů, nákladních prostorů a zbraní a vybavuj jimi lodě.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">ULOŽENÍ</span><div><b>Až osm pozic</b><p>Vytvoř si více uložených her a mezi nimi přepínej v nastavení.</p></div></div>
+    </div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Uložené pozice</h2><p>Vytvoř a načti až osm různých herních pozic.</p></div>
     <button class="btn ghost" data-act="saveMenu">Zobrazit pozice</button></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Smaže všechny uložené pozice. Tuto akci nelze vrátit.</p></div>

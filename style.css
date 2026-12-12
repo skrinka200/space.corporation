@@ -199,6 +199,12 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .settings-btn:hover{color:var(--or);border-color:var(--or)}
 .settings-card{margin-bottom:10px}
 .settings-card p{color:var(--dim);font-size:10px;line-height:1.55;margin-top:6px}
+.changelog-list{margin-top:8px}
+.changelog-entry{display:grid;grid-template-columns:65px minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+.changelog-label{font-size:8px;font-weight:700;letter-spacing:.08em;color:var(--or);padding-top:2px}
+.changelog-entry b{font-size:11px}
+.changelog-entry p{margin-top:3px}
+.changelog-entry code{color:var(--or);font:10px var(--mono)}
 .code-entry{display:flex;gap:7px;margin-top:10px}
 .code-entry input{min-width:0;flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--fg);padding:9px;font:11px var(--mono);text-transform:lowercase;user-select:text;-webkit-user-select:text}
 .code-entry input:focus{outline:1px solid var(--or);border-color:var(--or)}

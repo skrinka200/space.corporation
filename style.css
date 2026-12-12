@@ -29,6 +29,24 @@ body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 #nav button{flex:1;position:relative;padding:8px 0 7px;font-size:8.5px;letter-spacing:.06em;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px}
 #nav button i{font-style:normal;font-size:17px;line-height:1}
 #nav button{font-size:7.5px;letter-spacing:.02em}
+#nav button{min-width:0;white-space:nowrap}
+.ship-appearance{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:grid;gap:8px}
+.appearance-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px}
+.appearance-line>.mut{flex:none;font-size:9px;letter-spacing:.08em}
+.ship-paints{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.ship-paints .swatch{width:24px;height:24px;border:2px solid var(--line);border-radius:50%;padding:0}
+.ship-paints .swatch.on{outline:2px solid var(--or);outline-offset:2px}
+.appearance-line .btns{justify-content:flex-end;flex-wrap:wrap}
+.fleet-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:14px;padding:8px 0;color:var(--dim);font-size:9px;letter-spacing:.04em}
+.fleet-legend span{display:flex;align-items:center;gap:5px}
+.fleet-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--or)}
+.fleet-dot.mining{background:var(--ok)}.fleet-dot.idle{background:var(--dim)}
+.fleet-counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.fleet-counts .card{padding:9px 5px;text-align:center;display:flex;flex-direction:column;gap:4px}
+.fleet-counts b{font-size:17px;color:var(--or)}.fleet-counts span{font-size:8px;color:var(--dim);line-height:1.2}
+.fleet-ship{border-left:3px solid var(--ship-color,var(--line))}
+.fleet-ship .bar{margin:8px 0 4px}.fleet-timer{font-size:9px;text-align:right}
+.tag.route{background:var(--ship-color,var(--or));color:#111}.tag.mining{background:var(--ok);color:#111}.tag.idle{background:var(--panel2);color:var(--dim)}
 .module-slot{border-top:1px solid var(--line);margin-top:9px;padding-top:9px;font-size:11px}
 .capital-card{border-color:rgba(var(--or-rgb),.45);box-shadow:inset 0 0 24px rgba(var(--or-rgb),.045)}
 .capital-card .module-slot{display:grid;grid-template-columns:minmax(125px,.8fr) minmax(170px,1fr);align-items:center;gap:10px}

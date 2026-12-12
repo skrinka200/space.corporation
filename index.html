@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=18">
+<link rel="stylesheet" href="./style.css?v=19">
 <script>
 /* barva rozhraní (výchozí oranžová) – načte se hned, aby neblikala */
 window.SPACECO_THEME=(function(){
@@ -92,6 +92,7 @@ window.SPACECO_THEME=(function(){
   <button data-act="nav" data-s="shop"><i>◈</i>OBCHOD</button>
   <button data-act="nav" data-s="inv"><i>▣</i>SKLAD</button>
   <button data-act="nav" data-s="ships"><i>△</i>LODĚ</button>
+  <button data-act="nav" data-s="fleet"><i>⌘</i>FLOTILA</button>
 </nav>
 
 <div id="modal" hidden></div>
@@ -112,8 +113,8 @@ window.SPACECO_THEME=(function(){
 </div>
 
 <script src="./data.js?v=7"></script>
-<script src="./mining.js?v=10"></script>
-<script src="./game.js?v=32"></script>
+<script src="./mining.js?v=11"></script>
+<script src="./game.js?v=33"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

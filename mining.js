@@ -75,7 +75,7 @@ const Mining = (() => {
         ctx.beginPath(); ctx.moveTo(L * .08, s * W * .28); ctx.lineTo(-L * .28, s * W * 1.05); ctx.lineTo(-L * .62, s * W * .94); ctx.lineTo(-L * .42, s * W * .22); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.rect(-L * .72, s * W * .72 - W * .1, L * .42, W * .2); ctx.fill(); ctx.stroke();
       }
-      ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(L * .28, -W * .13, L * .24, W * .26);
+      ctx.fillStyle = d.color||SPACECO_THEME.accent; ctx.fillRect(L * .28, -W * .13, L * .24, W * .26);
       for(const s of [-1,1]) for(let i=0;i<2;i++){const y=s*W*(.55+i*.26);ctx.beginPath();ctx.rect(-L*.79,y-W*.12,L*.48,W*.24);ctx.fill();ctx.stroke();}
       return [-W * .81,-W*.54,W*.54,W*.81];
     }
@@ -87,7 +87,7 @@ const Mining = (() => {
         ctx.beginPath(); ctx.rect(-L * .92, s * W * .58 - W * .09, L * .35, W * .18); ctx.fill(); ctx.stroke();
       }
       ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L * .64, -W * .32); ctx.lineTo(L * .28, -W * .36); ctx.lineTo(-L * .5, -W * .27); ctx.lineTo(-L * .72, 0); ctx.lineTo(-L * .5, W * .27); ctx.lineTo(L * .28, W * .36); ctx.lineTo(L * .64, W * .32); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(L * .18, -W * .13, L * .24, W * .26);
+      ctx.fillStyle = d.color||SPACECO_THEME.accent; ctx.fillRect(L * .18, -W * .13, L * .24, W * .26);
       ctx.fillStyle='#111';ctx.strokeStyle='#fff';
       for(const s of [-1,1]) for(let i=0;i<3;i++){const y=s*W*(.49+i*.20);ctx.beginPath();ctx.rect(-L*.89,y-W*.105,L*.52,W*.21);ctx.fill();ctx.stroke();}
       return [-W*.89,-W*.69,-W*.49,W*.49,W*.69,W*.89];
@@ -114,19 +114,24 @@ const Mining = (() => {
     return ys;
   }
   function drawShip(d, twin, thrust) {
+    const paint=d.color||SPACECO_THEME.accent;
     ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = d.capital?3:2;
-    if (d.t >= 5) { ctx.shadowColor = SPACECO_THEME.accent; ctx.shadowBlur = 10; }
+    if (d.t >= 5) { ctx.shadowColor = paint; ctx.shadowBlur = 10; }
     const ys = shipPath(d); ctx.shadowBlur = 0;
     // plamen z motorů
-    if (thrust > 20) { ctx.fillStyle = SPACECO_THEME.accent;
+    if (thrust > 20) { ctx.fillStyle = paint;
       for (const y of ys) { const len = (6 + Math.random() * 7) * d.k * Math.min(1, thrust / 150);
         ctx.beginPath(); ctx.moveTo(-d.L * .85, y - d.W * .1); ctx.lineTo(-d.L * .85 - len, y); ctx.lineTo(-d.L * .85, y + d.W * .1); ctx.fill(); } }
     // Vestavěné prvky mateřské lodi: štítové emitory a nákladní moduly.
     if(d.capital && d.shieldMod){ctx.save();ctx.strokeStyle='#68d9ff';ctx.globalAlpha=.35+Math.min(.4,d.shieldMod*.045);ctx.lineWidth=1.5+Math.min(3,d.shieldMod*.2);ctx.beginPath();ctx.ellipse(0,0,d.L*1.04,d.W*1.17,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     if(d.capital && d.cargoMod){const count=Math.min(5,1+Math.ceil(d.cargoMod/2));ctx.save();ctx.fillStyle='#17120d';ctx.strokeStyle='#ffb347';ctx.lineWidth=2;for(const side of [-1,1])for(let i=0;i<count;i++){const x=-d.L*.54+i*d.L*.17,y=side*d.W*.48;ctx.fillRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.strokeRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.beginPath();ctx.moveTo(x-d.L*.04,y);ctx.lineTo(x+d.L*.04,y);ctx.stroke();}ctx.restore();}
     // Kokpit; zbraňový modul se projeví pěti výstřely, bez viditelných hlavní na trupu.
-    ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
-    if(!d.capital) for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
+    ctx.fillStyle = paint; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
+    if(!d.capital) for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = paint; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
+    if(d.ornament==='stripe'){ctx.save();ctx.strokeStyle=paint;ctx.globalAlpha=.8;ctx.lineWidth=Math.max(2,d.W*.025);ctx.beginPath();ctx.moveTo(-d.L*.52,-d.W*.13);ctx.lineTo(d.L*.52,-d.W*.13);ctx.moveTo(-d.L*.52,d.W*.13);ctx.lineTo(d.L*.52,d.W*.13);ctx.stroke();ctx.restore();}
+    else if(d.ornament==='halo'){ctx.save();ctx.strokeStyle=paint;ctx.globalAlpha=.9;ctx.lineWidth=Math.max(2,d.W*.025);ctx.beginPath();ctx.arc(-d.L*.12,0,d.W*.38,0,Math.PI*2);ctx.stroke();ctx.restore();}
+    else if(d.ornament==='antenna'){ctx.save();ctx.strokeStyle=paint;ctx.lineWidth=Math.max(2,d.W*.018);ctx.beginPath();ctx.moveTo(-d.L*.28,0);ctx.lineTo(-d.L*.48,-d.W*.48);ctx.lineTo(-d.L*.48,-d.W*.7);ctx.stroke();ctx.beginPath();ctx.arc(-d.L*.48,-d.W*.72,Math.max(3,d.W*.04),0,Math.PI*2);ctx.fillStyle=paint;ctx.fill();ctx.restore();}
+    if(d.lights){const pulse=.55+.45*Math.sin(performance.now()/210);const points=d.capital==='prometheus'?[[-.62,-.94],[-.62,.94],[.62,-.24],[.62,.24]]:d.capital==='odyssey'?[[-.72,-.9],[-.72,.9],[.62,-.34],[.62,.34]]:[[-.58,-.75],[-.58,.75],[.58,0]];ctx.save();ctx.fillStyle=paint;ctx.shadowColor=paint;ctx.shadowBlur=8;ctx.globalAlpha=.45+.55*pulse;for(const [x,y] of points){ctx.beginPath();ctx.arc(d.L*x,d.W*y,Math.max(2,d.W*.035),0,Math.PI*2);ctx.fill();}ctx.restore();}
   }
 
   let sd = dims(1), twin = false;
@@ -168,6 +173,7 @@ const Mining = (() => {
     sd = dims(stats.mk, stats.capital); twin = (stats.weaponMod || 0) > 0;
     sd.lasers = twin ? (sd.capital ? 5 : 2) : 1;
     sd.weaponMod=stats.weaponMod||0;sd.shieldMod=stats.shieldMod||0;sd.cargoMod=stats.cargoMod||0;
+    sd.color=stats.appearance?.color;sd.lights=stats.appearance?.lights!==false;sd.ornament=stats.appearance?.ornament||'none';
     ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null, tgt2: null};
     ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
     stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});

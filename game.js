@@ -78,7 +78,7 @@ function exitGame(){
 }
 
 function newShip(mk, id, role='cargo') {
-  const s = {id, mk, role, hp: 0, shieldHp: 0, modules:{shield:null,cargo:null,weapon:null}, up: {eng: 0, cargo: 0, armor: 0, weap: 0}, m: null};
+  const s = {id, mk, role, hp: 0, shieldHp: 0, modules:{shield:null,cargo:null,weapon:null}, up: {eng: 0, cargo: 0, armor: 0, weap: 0}, appearance:{color:'#ff5a00',lights:true,ornament:'none'}, m: null};
   s.hp = stats(s).hullMax; s.shieldHp=stats(s).shieldMax; return s;
 }
 function newState() {
@@ -136,6 +136,9 @@ function normalizeState() {
   S.orders.forEach(mig); S.ships.forEach(sh => {
     mig(sh.m); sh.role=sh.role||'cargo'; sh.modules=Object.assign({shield:null,cargo:null,weapon:null},sh.modules);
     sh.shieldHp=Number.isFinite(sh.shieldHp)?sh.shieldHp:0; sh.up=Object.assign({eng:0,cargo:0,armor:0,weap:0},sh.up);
+    sh.appearance=Object.assign({color:'#ff5a00',lights:true,ornament:'none'},sh.appearance);
+    if(!SHIP_PAINTS.some(x=>x[0]===sh.appearance.color))sh.appearance.color='#ff5a00';
+    if(!['none','stripe','halo','antenna'].includes(sh.appearance.ornament))sh.appearance.ornament='none';
   });
   const motherShips=new Map();
   S.ships=S.ships.filter(sh=>{
@@ -178,7 +181,7 @@ function deleteSave(id) {
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s, role=s.role) {
   const b = shipConfig(s, role), u = s.up, mod=slot=>MODULES[s.modules?.[slot]]?.level||0, shield=mod('shield'), cargo=mod('cargo'), weapon=mod('weapon');
-  return {mk: s.mk, name: b.n, capital:b.capital||null, shieldMod:shield, cargoMod:cargo, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
+  return {mk: s.mk, name: b.n, capital:b.capital||null, appearance:s.appearance||{color:'#ff5a00',lights:true,ornament:'none'}, shieldMod:shield, cargoMod:cargo, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
     cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
     shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0)), weaponMod: weapon};
 }
@@ -432,6 +435,13 @@ function moduleSlotHtml(s,slot) {
       ${installed?`<button class="module-option module-remove" data-act="moduleEquip" data-id="${s.id}" data-slot="${slot}" data-module="">Odebrat modul</button>`:''}</div>
     </details></div>`;
 }
+const SHIP_PAINTS=[['#ff5a00','Oranžová'],['#22d3ee','Azurová'],['#4d8dff','Modrá'],['#a45cff','Fialová'],['#ff4fa3','Růžová'],['#7dff8a','Zelená'],['#ffd400','Žlutá'],['#ffffff','Bílá']];
+function appearanceHtml(s){const a=s.appearance||{color:'#ff5a00',lights:true,ornament:'none'};const ornaments=[['none','Bez ozdoby'],['stripe','Pruh'],['halo','Prstenec'],['antenna','Anténa']];
+  return `<div class="ship-appearance"><div class="module-slot-title"><b>Vzhled lodi</b><span class="module-current">ULOŽÍ SE AUTOMATICKY</span></div>
+    <div class="appearance-line"><span class="mut">BARVA</span><div class="ship-paints">${SHIP_PAINTS.map(([c,n])=>`<button class="swatch ${a.color===c?'on':''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="shipStyle" data-id="${s.id}" data-key="color" data-value="${c}"></button>`).join('')}</div></div>
+    <div class="appearance-line"><span class="mut">SVĚTLA</span><button class="btn sm ${a.lights?'or':'ghost'}" data-act="shipStyle" data-id="${s.id}" data-key="lights" data-value="${!a.lights}">${a.lights?'Zapnuta':'Vypnuta'}</button></div>
+    <div class="appearance-line"><span class="mut">OZDOBY</span><div class="btns">${ornaments.map(([id,n])=>`<button class="btn sm ${a.ornament===id?'or':'ghost'}" data-act="shipStyle" data-id="${s.id}" data-key="ornament" data-value="${id}">${n}</button>`).join('')}</div></div></div>`;
+}
 
 /* ---------------- obrazovky ---------------- */
 const SCREENS = {};
@@ -605,6 +615,7 @@ SCREENS.ships = v => {
         ${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
         <div class="sub" style="margin-top:6px">${isCapital(s)?`PŘEPRAVA ${stats(s,'cargo').cap} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${stats(s,'mining').cap} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}`:role==='cargo'?`NÁKLAD ${st.cap} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${st.cap} kg · LASER ×${st.mine.toFixed(1)}`}</div>
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
+        ${appearanceHtml(s)}
         <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
     }
   }
@@ -616,7 +627,32 @@ SCREENS.ships = v => {
       <div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
       <div class="sub" style="margin-top:6px">PŘEPRAVA ${stats(s,'cargo').cap} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${stats(s,'mining').cap} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}</div>
       ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
+      ${appearanceHtml(s)}
       <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
+  }
+  v.innerHTML=h;
+};
+
+SCREENS.fleet = v => {
+  const now=Date.now(); for(const s of S.ships) if(s.auto) updateAuto(s,now);
+  const escorts=S.ships.filter(s=>s.m?.escortOf).length, missions=S.ships.filter(s=>s.m&&!s.m.escortOf).length;
+  const miners=S.ships.filter(s=>s.auto).length, idle=S.ships.filter(s=>!s.m&&!s.auto).length;
+  let h=`<div class="hd"><div><h1>Přehled flotily</h1><div class="sub">POLOHA A STAV VŠECH LODÍ</div></div><span class="tag">${S.ships.length} LODÍ</span></div>
+    <div id="mapwrap"><canvas id="mapc"></canvas><i class="cross" style="left:6px;top:6px"></i><i class="cross" style="right:6px;top:6px"></i><i class="cross" style="left:6px;bottom:6px"></i><i class="cross" style="right:6px;bottom:6px"></i></div>
+    <div class="fleet-legend"><span><i class="fleet-dot route"></i>Na cestě</span><span><i class="fleet-dot mining"></i>Těží</span><span><i class="fleet-dot idle"></i>V hangáru</span></div>
+    <div class="fleet-counts"><div class="card"><b>${missions}</b><span>na zakázce</span></div><div class="card"><b>${escorts}</b><span>v doprovodu</span></div><div class="card"><b>${miners}</b><span>automaticky těží</span></div><div class="card"><b>${idle}</b><span>v hangáru</span></div></div>
+    <div class="sec">Stav jednotlivých lodí</div>`;
+  for(const s of S.ships){
+    let tag='V HANGÁRU',detail='Připravená k vyslání',progress='';
+    if(s.m?.escortOf){const leader=S.ships.find(x=>x.id===s.m.escortOf),m=leader?.m;
+      tag='OBRANNÝ DOPROVOD';detail=leader?`Chrání loď ${shipName(leader)}${m?` · ${PLANETS[m.p].n} · ${m.outDone?'návrat':'let tam'}`:''}`:'Doprovází konvoj';
+      if(m)progress=`<div class="bar"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
+    }else if(s.m){const m=s.m,p=PLANETS[m.p];tag='NA ZAKÁZCE';detail=`${m.outDone?'Vrací se':'Letí do cíle'} · ${p.n} · náklad ${itemsText(m.items)}`;
+      progress=`<div class="bar ${m.outDone?'w':''}"><i data-pr="${m.outDone?m.tOut:m.t0},${m.outDone?m.tBack:m.tOut}"></i></div><div class="mut fleet-timer">${m.outDone?'Zpět za':'Dorazí za'} <span class="mono" data-cd="${m.outDone?m.tBack:m.tOut}"></span></div>`;
+    }else if(s.auto){const a=s.auto;tag=a.tripEnd?'VOZÍ NÁKLAD':'AUTOMATICKÁ TĚŽBA';detail=`${ITEMS[a.ore].n} · ${Math.floor(a.carry)} ks v nákladovém prostoru · celkem vytěženo ${a.total||0} ks`;if(a.tripEnd)progress=`<div class="bar w"><i style="width:${Math.max(0,Math.min(100,(1-(a.tripEnd-now)/autoTripMs(stats(s,'mining')))*100))}%"></i></div><div class="mut fleet-timer">Návrat za <span class="mono" data-cd="${a.tripEnd}"></span></div>`;
+    }
+    const cls=s.m?'route':s.auto?'mining':'idle',color=s.appearance?.color||'#ff5a00';
+    h+=`<div class="card fleet-ship"><div class="row sp"><div class="grow"><div class="big">${shipName(s)}</div><div class="sub">${detail}</div></div><span class="tag ${cls}" style="--ship-color:${color}">${tag}</span></div>${progress}</div>`;
   }
   v.innerHTML=h;
 };
@@ -767,6 +803,12 @@ const ACT = {
     if(id)invAdd(id,-1);if(old)invAdd(old,1);s.modules[slot]=id;
     if(slot==='shield'){const before=stats(s).shieldMax;s.shieldHp=Math.min(before,(s.shieldHp||0)+(before-(MODULES[old]?.level||0)*35));}
     save();sfx('upgrade');toast(id?'Modul nasazen':'Modul odebrán','ok');render();},
+  shipStyle: d => {const s=S.ships.find(x=>x.id===+d.id),key=d.key,value=d.value;if(!s||!['color','lights','ornament'].includes(key))return;
+    s.appearance=Object.assign({color:'#ff5a00',lights:true,ornament:'none'},s.appearance);
+    if(key==='color'&&SHIP_PAINTS.some(x=>x[0]===value))s.appearance.color=value;
+    else if(key==='lights')s.appearance.lights=value==='true';
+    else if(key==='ornament'&&['none','stripe','halo','antenna'].includes(value))s.appearance.ornament=value;
+    save();render();},
   upgrade: d => { const s = S.ships.find(x => x.id === ui.fleet); if (!s || s.m) return; const k = d.k, lvl = s.up[k]; if (lvl >= UPG_MAX) return;
     const need = upMats(k, lvl + 1), c = upMoney(s, lvl + 1); if (!hasAll(need) || S.money < c) return toast('Chybí materiál nebo peníze', 'bad');
     const before = stats(s).hullMax; takeAll(need); S.money -= c; s.up[k]++; sfx('upgrade'); s.hp += stats(s).hullMax - before; toast(UPG[k].n + ' → úroveň ' + s.up[k], 'ok'); render(); },
@@ -925,7 +967,7 @@ function updateTimers() {
 /* mapa sluneční soustavy */
 function drawMap(t) {
   requestAnimationFrame(drawMap);
-  const cv = $('#mapc'); if (!cv || ui.screen !== 'map') return;
+  const cv = $('#mapc'); if (!cv || !['map','fleet'].includes(ui.screen)) return;
   const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
   if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -940,13 +982,17 @@ function drawMap(t) {
   c.fillStyle = SPACECO_THEME.accent; c.beginPath(); c.arc(cx, cy, 8 + Math.sin(t / 500), 0, 6.283); c.fill();
   c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
   const now = Date.now();
-  // lodě
+  // lodě na zakázkách, jejich doprovod a automatické těžařské lodě
+  const shipPositions=new Map();
   for (const s of S.ships) if (s.m && !s.m.escortOf) {
     const m = s.m, p = PLANETS[m.p]; let f = !m.outDone ? (now - m.t0) / (m.tOut - m.t0) : 1 - (now - m.tOut) / (m.tBack - m.tOut); f = clamp(f, 0, 1);
     const [px, py] = pos(p.r, p.a), [fx, fy] = pos(p.r * f, p.a);
+    shipPositions.set(s.id,[fx,fy]);
     c.strokeStyle = SPACECO_THEME.rgba(.55); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
-    c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.fillRect(fx - 3, fy - 3, 6, 6); c.strokeStyle = SPACECO_THEME.accent; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
+    c.fillStyle = s.appearance?.color||SPACECO_THEME.accent; c.fillRect(fx - 3.5, fy - 3.5, 7, 7); c.strokeStyle = SPACECO_THEME.accent; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
   }
+  for(const s of S.ships) if(s.m?.escortOf){const [x,y]=shipPositions.get(s.m.escortOf)||[cx,cy];const shift=(s.id%3-1)*8;c.fillStyle=s.appearance?.color||'#ff5a00';c.beginPath();c.arc(x+shift,y+8,2.7,0,6.283);c.fill();}
+  for(const s of S.ships) if(s.auto){const a=(s.id*2.399)%6.283,r=24+(s.id%4)*5,fx=cx+Math.cos(a)*r,fy=cy+Math.sin(a)*r;c.fillStyle=s.appearance?.color||'#ff5a00';c.beginPath();c.arc(fx,fy,3,0,6.283);c.fill();c.strokeStyle=s.appearance?.color||'#ff5a00';c.beginPath();c.arc(fx,fy,5.5,0,6.283);c.stroke();}
   // planety
   for (const p of PLANETS) {
     const [x, y] = pos(p.r, p.a), sel = ui.sel === p.id, rad = 4.2 + (p.sp === 'Člověk' ? 0 : 1);

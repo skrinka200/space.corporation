@@ -88,15 +88,15 @@ const Mining = (() => {
   }
   function drawShip(d, twin, thrust) {
     ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    if (d.t >= 5) { ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 10; }
+    if (d.t >= 5) { ctx.shadowColor = SPACECO_THEME.accent; ctx.shadowBlur = 10; }
     const ys = shipPath(d); ctx.shadowBlur = 0;
     // plamen z motorů
-    if (thrust > 20) { ctx.fillStyle = '#ff5a00';
+    if (thrust > 20) { ctx.fillStyle = SPACECO_THEME.accent;
       for (const y of ys) { const len = (6 + Math.random() * 7) * d.k * Math.min(1, thrust / 150);
         ctx.beginPath(); ctx.moveTo(-d.L * .85, y - d.W * .1); ctx.lineTo(-d.L * .85 - len, y); ctx.lineTo(-d.L * .85, y + d.W * .1); ctx.fill(); } }
     // kokpit + hlavně laserů
-    ctx.fillStyle = '#ff5a00'; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
-    for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = '#ff5a00'; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
+    ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
+    for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
   }
 
   let sd = dims(1), twin = false;
@@ -191,7 +191,7 @@ const Mining = (() => {
     }
     if (a.hp <= 0) {
       playSfx('break');
-      if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
+      if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: SPACECO_THEME.accent, l: 1.6}); uiHud(); }
       for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
       ast[ast.indexOf(a)] = spawnRock(true);
       if (ship.tgt === a) ship.tgt = null; if (ship.tgt2 === a) ship.tgt2 = null;
@@ -280,7 +280,7 @@ const Mining = (() => {
       ctx.fillStyle = `rgba(255,255,255,${.25 + s.z * .7})`; ctx.fillRect(x, y, s.s, s.s);
     }
     // hranice světa
-    ctx.strokeStyle = 'rgba(255,90,0,.5)'; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+    ctx.strokeStyle = SPACECO_THEME.rgba(.5); ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
     ctx.strokeRect(-cam.x, -cam.y, WORLD, WORLD); ctx.setLineDash([]);
     // mřížka
     ctx.strokeStyle = 'rgba(255,255,255,.05)'; ctx.lineWidth = 1;
@@ -303,7 +303,7 @@ const Mining = (() => {
       ctx.fillStyle = it.c; ctx.globalAlpha = .22 + .5 * (a.hp / a.max) * .3;
       for (let i = 0; i < 4; i++) { const ang = a.rot * 1.3 + i * 1.7; ctx.fillRect(sx + Math.cos(ang) * a.s * .35 - 2, sy + Math.sin(ang) * a.s * .35 - 2, 4, 4); }
       ctx.globalAlpha = 1;
-      if (a.hp < a.max) { ctx.fillStyle = '#222'; ctx.fillRect(sx - 18, sy + a.s + 8, 36, 3); ctx.fillStyle = '#ff5a00'; ctx.fillRect(sx - 18, sy + a.s + 8, 36 * Math.max(0, a.hp / a.max), 3); }
+      if (a.hp < a.max) { ctx.fillStyle = '#222'; ctx.fillRect(sx - 18, sy + a.s + 8, 36, 3); ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(sx - 18, sy + a.s + 8, 36 * Math.max(0, a.hp / a.max), 3); }
       if (a === ship.tgt) {
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; const r = a.s + 12;
         ctx.strokeRect(sx - r, sy - r, r * 2, r * 2);
@@ -317,7 +317,7 @@ const Mining = (() => {
       ms.forEach(([mx, my], i) => {
         const a = tg[i]; if (!a || a.hp <= 0 || haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) return;
         const ox = shx + ca * mx - sa * my, oy = shy + sa * mx + ca * my;
-        ctx.strokeStyle = '#ff5a00'; ctx.lineWidth = (i ? 2.2 : 3) + Math.sin(tm / 40 + i) * 1; ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 12;
+        ctx.strokeStyle = SPACECO_THEME.accent; ctx.lineWidth = (i ? 2.2 : 3) + Math.sin(tm / 40 + i) * 1; ctx.shadowColor = SPACECO_THEME.accent; ctx.shadowBlur = 12;
         ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(a.x - cam.x, a.y - cam.y); ctx.stroke(); ctx.shadowBlur = 0;
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
       });
@@ -336,7 +336,7 @@ const Mining = (() => {
     if (joy.on) {
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 55, 0, 6.283); ctx.stroke();
       let dx = joy.x - joy.ox, dy = joy.y - joy.oy, d = Math.hypot(dx, dy); if (d > 55) { dx *= 55 / d; dy *= 55 / d; }
-      ctx.fillStyle = '#ff5a00'; ctx.beginPath(); ctx.arc(joy.ox + dx, joy.oy + dy, 24, 0, 6.283); ctx.fill();
+      ctx.fillStyle = SPACECO_THEME.accent; ctx.beginPath(); ctx.arc(joy.ox + dx, joy.oy + dy, 24, 0, 6.283); ctx.fill();
     } else {
       ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 2; ctx.setLineDash([4, 6]);
       ctx.beginPath(); ctx.arc(90, H - 110, 55, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);

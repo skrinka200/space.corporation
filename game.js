@@ -373,11 +373,15 @@ function moduleSlotHtml(s,slot) {
 /* ---------------- obrazovky ---------------- */
 const SCREENS = {};
 
+const ACCENTS = [['#ff5a00', 'Oranžová (výchozí)'], ['#ff3d3d', 'Červená'], ['#ffd400', 'Žlutá'], ['#7dff8a', 'Zelená'], ['#22d3ee', 'Azurová'], ['#4d8dff', 'Modrá'], ['#a45cff', 'Fialová'], ['#ff4fa3', 'Růžová'], ['#ffffff', 'Bílá']];
 SCREENS.settings = v => {
   const soundOn = window.SPACECO_SFX ? window.SPACECO_SFX.enabled : true;
   v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
     <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
+    <div class="card settings-card"><h2>Barva rozhraní</h2><p>Výchozí je oranžová. Vyber si vlastní barvu nebo zvol libovolnou přes paletu.</p>
+    <div class="swatches">${ACCENTS.map(([c, n]) => `<button class="swatch ${SPACECO_THEME.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="accent" data-c="${c}"></button>`).join('')}
+    <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Uložené pozice</h2><p>Vytvoř a načti až osm různých herních pozic.</p></div>
     <button class="btn ghost" data-act="saveMenu">Zobrazit pozice</button></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Smazat postup</h2><p>Smaže všechny uložené pozice. Tuto akci nelze vrátit.</p></div>
@@ -713,6 +717,7 @@ const ACT = {
     if (!confirm(`Prodat ${shipName(s)} za ${money(v.money)}${v.tok ? ' + ' + v.tok + ' ◈' : ''}?\nUpgrady lodi se ztratí, nasazené moduly se vrátí do skladu.`)) return;
     mods.forEach(id => invAdd(id, 1)); S.ships = S.ships.filter(x => x !== s); if (ui.fleet === s.id) ui.fleet = null;
     S.money += v.money; S.tokens += v.tok; sfx('sale'); log(`Prodána loď <b>${shipName(s)}</b> za ${money(v.money)}`); toast(`Prodáno: ${shipName(s)} · +${money(v.money)}${v.tok ? ' +' + v.tok + ' ◈' : ''}`, 'ok'); render(); },
+  accent: d => { SPACECO_THEME.set(d.c); sfx('ui'); render(); },
   sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
   redeemCode: () => redeemSecretCode(),
   saveMenu: () => showSaveSlots(),
@@ -827,25 +832,25 @@ function drawMap(t) {
   c.lineWidth = 1;
   for (const p of PLANETS) { c.strokeStyle = 'rgba(255,255,255,.07)'; c.beginPath(); c.arc(cx, cy, Math.sqrt(p.r / maxR) * R, 0, 6.283); c.stroke(); }
   // slunce / základna
-  const g = c.createRadialGradient(cx, cy, 2, cx, cy, 30); g.addColorStop(0, 'rgba(255,90,0,.9)'); g.addColorStop(1, 'rgba(255,90,0,0)');
+  const g = c.createRadialGradient(cx, cy, 2, cx, cy, 30); g.addColorStop(0, SPACECO_THEME.rgba(.9)); g.addColorStop(1, 'rgba(255,90,0,0)');
   c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 30, 0, 6.283); c.fill();
-  c.fillStyle = '#ff5a00'; c.beginPath(); c.arc(cx, cy, 8 + Math.sin(t / 500), 0, 6.283); c.fill();
+  c.fillStyle = SPACECO_THEME.accent; c.beginPath(); c.arc(cx, cy, 8 + Math.sin(t / 500), 0, 6.283); c.fill();
   c.fillStyle = '#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
   const now = Date.now();
   // lodě
   for (const s of S.ships) if (s.m && !s.m.escortOf) {
     const m = s.m, p = PLANETS[m.p]; let f = !m.outDone ? (now - m.t0) / (m.tOut - m.t0) : 1 - (now - m.tOut) / (m.tBack - m.tOut); f = clamp(f, 0, 1);
     const [px, py] = pos(p.r, p.a), [fx, fy] = pos(p.r * f, p.a);
-    c.strokeStyle = 'rgba(255,90,0,.55)'; c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#fff'; c.fillRect(fx - 3, fy - 3, 6, 6); c.strokeStyle = '#ff5a00'; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
+    c.strokeStyle = SPACECO_THEME.rgba(.55); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
+    c.fillStyle = '#fff'; c.fillRect(fx - 3, fy - 3, 6, 6); c.strokeStyle = SPACECO_THEME.accent; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
   }
   // planety
   for (const p of PLANETS) {
     const [x, y] = pos(p.r, p.a), sel = ui.sel === p.id, rad = 4.2 + (p.sp === 'Člověk' ? 0 : 1);
-    if (sel) { c.strokeStyle = '#ff5a00'; c.lineWidth = 1.5; c.strokeRect(x - 11, y - 11, 22, 22); c.lineWidth = 1; }
+    if (sel) { c.strokeStyle = SPACECO_THEME.accent; c.lineWidth = 1.5; c.strokeRect(x - 11, y - 11, 22, 22); c.lineWidth = 1; }
     c.fillStyle = p.c; c.beginPath(); c.arc(x, y, rad, 0, 6.283); c.fill();
     if (p.sp === 'Člověk') { c.strokeStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(x, y, rad + 2.5, 0, 6.283); c.stroke(); }
-    if (S.orders.some(o => o.p === p.id)) { c.fillStyle = '#ff5a00'; c.fillRect(x + 5, y - 8, 4, 4); }
+    if (S.orders.some(o => o.p === p.id)) { c.fillStyle = SPACECO_THEME.accent; c.fillRect(x + 5, y - 8, 4, 4); }
     if (sel) { c.fillStyle = '#fff'; c.font = 'bold 9px ui-monospace,monospace'; const tx = x > w * .6 ? x - 14 - c.measureText(p.n).width : x + 14; c.fillText(p.n, tx, y + 3); }
   }
 }
@@ -875,6 +880,8 @@ function boot() {
     if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => $('#boot').remove(), 600); }, 350); } }, 260);
 }
 
+document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
+document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); });
 function init() {
   readSaveSlots();
   showSaveSlots();

@@ -1,6 +1,6 @@
 :root{
   --bg:#000; --panel:#0b0b0b; --panel2:#141414; --line:#2b2b2b; --fg:#fff; --dim:#8c8c8c;
-  --or:#ff5a00; --or2:#ff8a3d; --ok:#7dff8a; --bad:#ff3d3d;
+  --or:#ff5a00; --or2:#ff8a3d; --or-rgb:255,90,0; --on-or:#000; --ok:#7dff8a; --bad:#ff3d3d;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Courier New", monospace;
   --disp: "Arial Black", "Helvetica Neue", Impact, Arial, sans-serif;
 }
@@ -56,15 +56,15 @@ body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
 .code-pill small{flex:none;color:var(--dim);font-size:7px;letter-spacing:.04em}
 .once-grid .code-pill{display:block;min-height:39px}
 .once-grid .code-pill small{display:block;margin-top:3px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
-#nav button.on{color:#000;background:var(--or)}
-#nav em{position:absolute;top:4px;right:14%;font-style:normal;background:var(--or);color:#000;font-size:9px;min-width:15px;padding:0 3px;border-radius:8px;display:none}
+#nav button.on{color:var(--on-or);background:var(--or)}
+#nav em{position:absolute;top:4px;right:14%;font-style:normal;background:var(--or);color:var(--on-or);font-size:9px;min-width:15px;padding:0 3px;border-radius:8px;display:none}
 #nav button.on em{background:#000;color:var(--or)}
 
 /* typografie */
 h1{font-family:var(--disp);font-size:26px;letter-spacing:-.04em;text-transform:uppercase;line-height:1}
 h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:uppercase}
 .sub{color:var(--dim);font-size:11px;letter-spacing:.04em;margin-top:4px}
-.tag{display:inline-block;background:var(--or);color:#000;font-size:9px;font-weight:700;letter-spacing:.08em;padding:1px 5px;text-transform:uppercase}
+.tag{display:inline-block;background:var(--or);color:var(--on-or);font-size:9px;font-weight:700;letter-spacing:.08em;padding:1px 5px;text-transform:uppercase}
 .tag.w{background:#fff}.tag.g{background:var(--ok)}.tag.r{background:var(--bad);color:#fff}.tag.d{background:#2a2a2a;color:#aaa}
 .hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px;gap:8px}
 .sec{margin:16px 0 8px;display:flex;align-items:center;gap:8px;font-size:10px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
@@ -86,7 +86,7 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 
 /* tlačítka */
 .btn{background:#fff;color:#000;font-weight:700;font-size:11px;letter-spacing:.08em;padding:9px 12px;text-transform:uppercase;white-space:nowrap}
-.btn.or{background:var(--or);color:#000}
+.btn.or{background:var(--or);color:var(--on-or)}
 .btn.ghost{background:none;border:1px solid #444;color:#fff}
 .btn.sm{padding:6px 9px;font-size:10px}
 .btn:active{transform:translateY(1px);filter:brightness(.8)}
@@ -158,8 +158,8 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 #mMsg{margin-top:8px;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--or);min-height:16px}
 #joyzone{position:absolute;left:0;bottom:0;width:58%;height:62%}
 #lasbtn{position:absolute;right:20px;bottom:calc(34px + env(safe-area-inset-bottom));width:96px;height:96px;border-radius:50%;
-  background:rgba(255,90,0,.12);border:2px solid var(--or);color:var(--or);font-family:var(--disp);font-size:13px;letter-spacing:.02em}
-#lasbtn.on{background:var(--or);color:#000}
+  background:rgba(var(--or-rgb),.12);border:2px solid var(--or);color:var(--or);font-family:var(--disp);font-size:13px;letter-spacing:.02em}
+#lasbtn.on{background:var(--or);color:var(--on-or)}
 
 /* načítání */
 #boot{position:fixed;inset:0;z-index:200;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
@@ -182,7 +182,7 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .tabs button:active{transform:scale(.985)}
 .card.sel,.cell:not(.zero):hover{border-color:var(--or)}
 #lasbtn{will-change:transform,background-color}
-#lasbtn.on{transform:scale(.94);box-shadow:0 0 30px #ff5a0066}
+#lasbtn.on{transform:scale(.94);box-shadow:0 0 30px rgba(var(--or-rgb),.4)}
 .sheet{animation:sheet-enter .38s var(--ease-motion) both}
 @keyframes sheet-enter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 .toast{animation:tin .38s var(--ease-motion) both}
@@ -220,3 +220,10 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 :root{--radius:2px}
 *{border-radius:var(--radius)}
 .card::before,.slot::before,.save-slot::before{border-radius:var(--radius) 0 0 var(--radius)}
+
+/* výběr barvy rozhraní */
+.swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.swatch{width:34px;height:34px;border:2px solid #333;padding:0}
+.swatch.on{border-color:#fff;box-shadow:inset 0 0 0 2px #000}
+.swatch-custom{width:34px;height:34px;padding:0;border:2px solid #333;background:none}
+.swatch-custom.on{border-color:#fff}

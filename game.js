@@ -30,7 +30,7 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
 
 /* ---------------- stav ---------------- */
 let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', ready: false};
-let menuIdleTimer=null;
+let menuIdleTimer=null,menuStarFrame=0,menuStars=[],menuStarW=0,menuStarH=0,menuStarTime=0;
 
 function hideMainMenu(){
   const menu=$('#mainMenu');if(menu)menu.hidden=true;
@@ -41,11 +41,33 @@ function resetMainMenuIdle(){
   document.body.classList.remove('menu-idle');clearTimeout(menuIdleTimer);
   menuIdleTimer=setTimeout(()=>document.body.classList.add('menu-idle'),10000);
 }
+function drawMenuStars(now){
+  if($('#mainMenu')?.hidden){menuStarFrame=0;menuStarTime=0;return;}
+  const canvas=$('#menuStars');if(!canvas){menuStarFrame=0;return;}
+  const width=canvas.clientWidth,height=canvas.clientHeight,dpr=Math.min(devicePixelRatio||1,2);
+  if(!width||!height){menuStarFrame=requestAnimationFrame(drawMenuStars);return;}
+  const count=Math.min(170,Math.max(55,Math.floor(width*height/9500)));
+  if(width!==menuStarW||height!==menuStarH){
+    menuStarW=width;menuStarH=height;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+    menuStars=Array.from({length:count},()=>({x:Math.random()*width,y:Math.random()*height,size:.45+Math.random()*1.35,
+      speed:.45+Math.random()*2.2,drift:-.35+Math.random()*.7,tail:3+Math.random()*11,phase:Math.random()*6.28,twinkle:.5+Math.random()*1.5}));
+  }
+  const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#030509';ctx.fillRect(0,0,width,height);
+  const dt=menuStarTime?Math.min(3,(now-menuStarTime)/16.67):1;menuStarTime=now;
+  for(const s of menuStars){
+    s.y+=s.speed*dt;s.x+=s.drift*dt;
+    if(s.y>height+s.tail||s.x<-5||s.x>width+5){s.y=-s.tail;s.x=Math.random()*width;}
+    const alpha=.42+.48*(.5+.5*Math.sin(now*.001*s.twinkle+s.phase));
+    ctx.strokeStyle=`rgba(255,255,255,${alpha*.56})`;ctx.lineWidth=s.size*.75;ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(s.x-s.drift*2,s.y-s.tail);ctx.stroke();
+    ctx.fillStyle=`rgba(255,255,255,${alpha})`;ctx.fillRect(s.x-s.size/2,s.y-s.size/2,s.size,s.size);
+  }
+  menuStarFrame=requestAnimationFrame(drawMenuStars);
+}
 function showMainMenu(){
   if(S&&activeSaveId)save();S=null;activeSaveId=null;ui.screen='main';
   $('#nav').style.display='none';$('#gearButton').hidden=true;$('#view').innerHTML='';
-  $('#mainMenu').hidden=false;resetMainMenuIdle();
-  const video=$('#menuVideo');if(video)video.play().catch(()=>{});
+  $('#mainMenu').hidden=false;resetMainMenuIdle();menuStarTime=0;
+  if(!menuStarFrame)menuStarFrame=requestAnimationFrame(drawMenuStars);
 }
 function openMainSettings(){
   hideMainMenu();ui.screen='settings';$('#nav').style.display='none';$('#gearButton').hidden=true;render();$('#view').scrollTop=0;

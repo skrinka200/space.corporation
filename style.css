@@ -235,10 +235,9 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .swatch-custom.on{border-color:#fff}
 
 /* Hlavní nabídka a video na pozadí */
-#mainMenu{position:fixed;inset:0;z-index:120;display:grid;place-items:center;overflow:hidden;background:#050609;color:#fff}
+#mainMenu{position:fixed;inset:0;z-index:120;display:grid;place-items:center;overflow:hidden;background:#030509;color:#fff}
 #mainMenu[hidden]{display:none}
-.menu-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) brightness(.46);transform:scale(1.015)}
-.menu-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.65),rgba(0,0,0,.22) 58%,rgba(0,0,0,.48));opacity:1;transition:opacity .8s ease}
+.menu-stars{position:absolute;inset:0;width:100%;height:100%;display:block}
 .main-menu-content{position:relative;z-index:1;width:min(380px,calc(100% - 36px));padding:32px 26px;background:rgba(0,0,0,.48);border:1px solid rgba(255,255,255,.25);text-align:center;backdrop-filter:blur(3px);transition:opacity .8s ease,transform .8s ease}
 .menu-brand{font-family:var(--disp);font-size:clamp(36px,11vw,56px);letter-spacing:-.06em;line-height:1;text-transform:uppercase;text-shadow:0 3px 24px #000}
 .menu-brand span{color:var(--or)}
@@ -249,10 +248,9 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .main-menu-actions .btn.ghost:hover{border-color:var(--or);color:var(--or)}
 .menu-idle-hint{margin-top:22px;color:rgba(255,255,255,.6);font-size:8px;letter-spacing:.12em}
 body.menu-idle .main-menu-content{opacity:0;transform:scale(.97);pointer-events:none}
-body.menu-idle .menu-shade{opacity:0}
 #toasts{z-index:300}
 @media(max-width:480px){.main-menu-content{padding:27px 19px}.main-menu-actions{margin-top:25px}}
-@media(prefers-reduced-motion:reduce){.main-menu-content,.menu-shade{transition:none}}
+@media(prefers-reduced-motion:reduce){.main-menu-content{transition:none}}
 .theme-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 
 /* světlý režim */

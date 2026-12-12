@@ -12,7 +12,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=16">
+<link rel="stylesheet" href="./style.css?v=17">
 <script>
 /* barva rozhraní (výchozí oranžová) – načte se hned, aby neblikala */
 window.SPACECO_THEME=(function(){
@@ -50,10 +50,7 @@ window.SPACECO_THEME=(function(){
 <body>
 
 <div id="mainMenu" hidden>
-  <video id="menuVideo" class="menu-video" autoplay muted loop playsinline preload="auto" aria-hidden="true">
-    <source src="./menu-background.mp4" type="video/mp4">
-  </video>
-  <div class="menu-shade" aria-hidden="true"></div>
+  <canvas id="menuStars" class="menu-stars" aria-hidden="true"></canvas>
   <div class="main-menu-content">
     <div class="menu-brand">SPACE<span>.CO</span></div>
     <div class="menu-subtitle">VÝPRAVA ZAČÍNÁ</div>
@@ -116,7 +113,7 @@ window.SPACECO_THEME=(function(){
 
 <script src="./data.js?v=4"></script>
 <script src="./mining.js?v=7"></script>
-<script src="./game.js?v=27"></script>
+<script src="./game.js?v=28"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

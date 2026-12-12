@@ -54,6 +54,52 @@ const Mining = (() => {
     if (soundOn) playSfx('on');
   }
 
+  // rozměry a tvar lodi podle Mk (1–15); nos směřuje do +x
+  function dims(mk) {
+    mk = Math.max(1, Math.min(15, mk || 1));
+    const k = 1 + (mk - 1) * .06, t = Math.ceil(mk / 3), v = (mk - 1) % 3;
+    return {mk, k, t, v, L: 16 * k, W: 9 * k, eng: t <= 1 ? 1 : t <= 3 ? 2 : 3};
+  }
+  function muzzles(d, twin) { // místa, odkud vycházejí lasery (lokální souřadnice lodi)
+    return twin ? [[d.L * .45, -d.W * .72], [d.L * .45, d.W * .72]] : [[d.L, 0]];
+  }
+  function shipPath(d) {
+    const {L, W, t, v} = d;
+    // trup
+    ctx.beginPath(); ctx.moveTo(L, 0);
+    ctx.lineTo(L * .15, -W * (.62 + .08 * v)); ctx.lineTo(-L * .7, -W * .5); ctx.lineTo(-L * .55, 0);
+    ctx.lineTo(-L * .7, W * .5); ctx.lineTo(L * .15, W * (.62 + .08 * v)); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // křídla (od 2. třídy), rozpětí roste s Mk
+    if (t >= 2 || v >= 1) {
+      const sp = W * (1.05 + .3 * t + .12 * v);
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(L * .12, s * W * .55); ctx.lineTo(-L * .45, s * sp); ctx.lineTo(-L * .75, s * sp * .88); ctx.lineTo(-L * .5, s * W * .45); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+    }
+    // pancéřové linie na těžších lodích
+    if (t >= 3) { ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = '#777'; ctx.beginPath(); ctx.moveTo(L * .55, 0); ctx.lineTo(-L * .35, 0);
+      ctx.moveTo(L * .1, -W * .3); ctx.lineTo(-L * .3, -W * .3); ctx.moveTo(L * .1, W * .3); ctx.lineTo(-L * .3, W * .3); ctx.stroke(); ctx.restore(); }
+    // gondoly motorů
+    const ys = d.eng === 1 ? [0] : d.eng === 2 ? [-W * .38, W * .38] : [-W * .55, 0, W * .55];
+    for (const y of ys) { ctx.beginPath(); ctx.rect(-L * .85, y - W * .13, L * .3, W * .26); ctx.fill(); ctx.stroke(); }
+    return ys;
+  }
+  function drawShip(d, twin, thrust) {
+    ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    if (d.t >= 5) { ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 10; }
+    const ys = shipPath(d); ctx.shadowBlur = 0;
+    // plamen z motorů
+    if (thrust > 20) { ctx.fillStyle = '#ff5a00';
+      for (const y of ys) { const len = (6 + Math.random() * 7) * d.k * Math.min(1, thrust / 150);
+        ctx.beginPath(); ctx.moveTo(-d.L * .85, y - d.W * .1); ctx.lineTo(-d.L * .85 - len, y); ctx.lineTo(-d.L * .85, y + d.W * .1); ctx.fill(); } }
+    // kokpit + hlavně laserů
+    ctx.fillStyle = '#ff5a00'; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
+    for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = '#ff5a00'; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
+  }
+
+  let sd = dims(1), twin = false;
   function haulWeight() {
     let w = 0;
     for (const k in haul) w += haul[k] * ITEMS[k].w;
@@ -89,7 +135,8 @@ const Mining = (() => {
     playSfx('start');
     $('#mShip').textContent = name;
     resize();
-    ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null};
+    sd = dims(stats.mk); twin = (stats.weaponMod || 0) > 0;
+    ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null, tgt2: null};
     ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
     stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});
     sparks = []; pops = []; laser = false; joy.on = false;
@@ -120,6 +167,36 @@ const Mining = (() => {
     $('#mHaul').innerHTML = Object.keys(haul).filter(k => haul[k] > 0)
       .map(k => `<b style="color:${ITEMS[k].c}">${ITEMS[k].k} ${haul[k]}</b>`).join('') +
       (tokens ? `<b style="color:var(--or)">◈ ${tokens}</b>` : '');
+  }
+
+  // jeden laser zasáhne asteroid; vrací false, když je plný náklad nebo asteroid už neexistuje
+  function mineHit(a, dps, dt) {
+    if (a.hp <= 0 || ast.indexOf(a) < 0) return false;
+    if (haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) {
+      if (msgT <= 0 || msg !== 'NÁKLADNÍ PROSTOR PLNÝ') { playSfx('blocked'); say('NÁKLADNÍ PROSTOR PLNÝ'); }
+      msgT = 1; return false;
+    }
+    a.hp -= dps * dt;
+    if (Math.random() < dt * 40) sparks.push({x: a.x + rnd(-a.s * .5, a.s * .5), y: a.y + rnd(-a.s * .5, a.s * .5),
+      vx: rnd(-60, 60), vy: rnd(-60, 60), l: .5, c: ITEMS[a.t].c});
+    const should = Math.min(a.tot, Math.floor(a.tot * (1 - Math.max(0, a.hp) / a.max) + 1e-6));
+    while (a.given < should) {
+      const room = Math.floor((st.cap - haulWeight() + 1e-6) / ITEMS[a.t].w);
+      if (room < 1) break;
+      const qty = Math.min(room, Math.random() < (st.doubleOre || 0) ? 2 : 1);
+      a.given++; haul[a.t] = (haul[a.t] || 0) + qty;
+      pops.push({x: a.x, y: a.y - a.s, t: '+' + qty + ' ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
+      if (performance.now() - lastCollectSfx > 110) { playSfx('collect'); lastCollectSfx = performance.now(); }
+      uiHud();
+    }
+    if (a.hp <= 0) {
+      playSfx('break');
+      if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
+      for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
+      ast[ast.indexOf(a)] = spawnRock(true);
+      if (ship.tgt === a) ship.tgt = null; if (ship.tgt2 === a) ship.tgt2 = null;
+    }
+    return true;
   }
 
   function update(dt) {
@@ -153,47 +230,26 @@ const Mining = (() => {
     for (const a of ast) { a.x += a.dx * dt; a.y += a.dy * dt; a.rot += a.vr * dt;
       if (a.x < 40 || a.x > WORLD - 40) a.dx *= -1; if (a.y < 40 || a.y > WORLD - 40) a.dy *= -1;
       // kolize s lodí – jemné odrazení
-      const d = Math.hypot(a.x - ship.x, a.y - ship.y), rr = a.s * .85 + 12;
+      const d = Math.hypot(a.x - ship.x, a.y - ship.y), rr = a.s * .85 + 10 * sd.k;
       if (d < rr && d > 0) { const nx = (ship.x - a.x) / d, ny = (ship.y - a.y) / d;
         ship.x += nx * (rr - d); ship.y += ny * (rr - d); ship.vx += nx * 40; ship.vy += ny * 40; }
     }
-    // laser
-    ship.tgt = null;
+    // laser (s modulem zbraně druhý laser na druhý nejbližší asteroid)
+    ship.tgt = null; ship.tgt2 = null;
     const range = 170 + st.mine * 8;
-    let best = 1e9;
+    let best = 1e9, best2 = 1e9;
     for (const a of ast) {
       const d = Math.hypot(a.x - ship.x, a.y - ship.y) - a.s * .8;
-      if (d < range && d < best) { best = d; ship.tgt = a; }
+      if (d >= range) continue;
+      if (d < best) { best2 = best; ship.tgt2 = ship.tgt; best = d; ship.tgt = a; }
+      else if (d < best2) { best2 = d; ship.tgt2 = a; }
     }
+    if (twin && !ship.tgt2) ship.tgt2 = ship.tgt; // jediný asteroid v dosahu – oba lasery na něj
     if (laser && ship.tgt) {
       if (performance.now() - lastLaserSfx > 170) { playSfx('laser'); lastLaserSfx = performance.now(); }
-      const a = ship.tgt, w = haulWeight();
-      if (w + ITEMS[a.t].w > st.cap + 1e-6) {
-        if (msgT <= 0 || msg !== 'NÁKLADNÍ PROSTOR PLNÝ') { playSfx('blocked'); say('NÁKLADNÍ PROSTOR PLNÝ'); }
-        msgT = 1;
-      } else {
-        a.hp -= (22 * st.mine) * dt;
-        if (Math.random() < dt * 40) sparks.push({x: a.x + rnd(-a.s * .5, a.s * .5), y: a.y + rnd(-a.s * .5, a.s * .5),
-          vx: rnd(-60, 60), vy: rnd(-60, 60), l: .5, c: ITEMS[a.t].c});
-        const should = Math.min(a.tot, Math.floor(a.tot * (1 - Math.max(0, a.hp) / a.max) + 1e-6));
-        while (a.given < should) {
-          const room = Math.floor((st.cap - haulWeight() + 1e-6) / ITEMS[a.t].w);
-          if (room < 1) break;
-          const qty = Math.min(room, Math.random() < (st.doubleOre || 0) ? 2 : 1);
-          a.given++; haul[a.t] = (haul[a.t] || 0) + qty;
-          pops.push({x: a.x, y: a.y - a.s, t: '+' + qty + ' ' + ITEMS[a.t].k, c: ITEMS[a.t].c, l: 1});
-          if (performance.now() - lastCollectSfx > 110) { playSfx('collect'); lastCollectSfx = performance.now(); }
-          uiHud();
-        }
-        if (a.hp <= 0) {
-          playSfx('break');
-          // zbytek jednotek dokončit
-          if (a.t === 'ropadium' && Math.random() < .3) { tokens++; playSfx('rare'); say('◈ NALEZEN VZÁCNÝ TOKEN!'); pops.push({x: a.x, y: a.y, t: '+1 ◈', c: '#ff5a00', l: 1.6}); uiHud(); }
-          for (let i = 0; i < 14; i++) sparks.push({x: a.x, y: a.y, vx: rnd(-120, 120), vy: rnd(-120, 120), l: .8, c: ITEMS[a.t].c});
-          ast[ast.indexOf(a)] = spawnRock(true);
-          ship.tgt = null;
-        }
-      }
+      const t1 = ship.tgt, t2 = ship.tgt2;
+      mineHit(t1, 22 * st.mine, dt);
+      if (twin && t2) mineHit(t2, 22 * st.mine * .6, dt);
     }
     for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt; }
     sparks = sparks.filter(s => s.l > 0);
@@ -254,23 +310,23 @@ const Mining = (() => {
         ctx.fillStyle = '#fff'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText(it.n.toUpperCase(), sx - r, sy - r - 4);
       }
     }
-    // laser
-    const shx = ship.x - cam.x, shy = ship.y - cam.y;
-    if (laser && ship.tgt && haulWeight() + ITEMS[ship.tgt.t].w <= st.cap + 1e-6) {
-      const a = ship.tgt;
-      ctx.strokeStyle = '#ff5a00'; ctx.lineWidth = 3 + Math.sin(tm / 40) * 1; ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 12;
-      ctx.beginPath(); ctx.moveTo(shx, shy); ctx.lineTo(a.x - cam.x, a.y - cam.y); ctx.stroke(); ctx.shadowBlur = 0;
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+    // lasery – vycházejí z hlavní lodi (jeden z přídě, s modulem zbraně dva z křídel)
+    const shx = ship.x - cam.x, shy = ship.y - cam.y, ca = Math.cos(ship.a), sa = Math.sin(ship.a);
+    if (laser && ship.tgt) {
+      const ms = muzzles(sd, twin), tg = [ship.tgt, twin ? ship.tgt2 : null];
+      ms.forEach(([mx, my], i) => {
+        const a = tg[i]; if (!a || a.hp <= 0 || haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) return;
+        const ox = shx + ca * mx - sa * my, oy = shy + sa * mx + ca * my;
+        ctx.strokeStyle = '#ff5a00'; ctx.lineWidth = (i ? 2.2 : 3) + Math.sin(tm / 40 + i) * 1; ctx.shadowColor = '#ff5a00'; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(a.x - cam.x, a.y - cam.y); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+      });
     }
     for (const s of sparks) { ctx.fillStyle = s.c; ctx.globalAlpha = Math.max(0, s.l * 2); ctx.fillRect(s.x - cam.x, s.y - cam.y, 2.5, 2.5); }
     ctx.globalAlpha = 1;
-    // loď
+    // loď podle Mk
     ctx.save(); ctx.translate(shx, shy); ctx.rotate(ship.a);
-    const sp = Math.hypot(ship.vx, ship.vy);
-    if (sp > 20) { ctx.fillStyle = '#ff5a00'; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-12 - 8 - Math.random() * 8 * (sp / 150), 0); ctx.lineTo(-12, 4); ctx.fill(); }
-    ctx.fillStyle = '#000'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-12, -11); ctx.lineTo(-7, 0); ctx.lineTo(-12, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ff5a00'; ctx.fillRect(-2, -2, 5, 4);
+    drawShip(sd, twin, Math.hypot(ship.vx, ship.vy));
     ctx.restore();
     // popy
     ctx.font = 'bold 12px ui-monospace,monospace';

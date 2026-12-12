@@ -118,7 +118,7 @@ function stats(s) {
   const b = shipConfig(s), u = s.up, mod=slot=>MODULES[s.modules?.[slot]]?.level||0, shield=mod('shield'), cargo=mod('cargo'), weapon=mod('weapon');
   return {mk: s.mk, name: b.n, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
     cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
-    shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0))};
+    shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0)), weaponMod: weapon};
 }
 function shipConfig(s) { return SHIPS.find(b=>b.mk===s.mk && b.role===(s.role||'cargo')) || SHIPS.find(b=>b.mk===s.mk && b.role==='cargo') || SHIPS[0]; }
 const contractReward = o => Math.round(o.reward * (1 + .10 * (S?.tech?.contracts || 0)));

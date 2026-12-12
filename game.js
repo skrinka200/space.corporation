@@ -120,6 +120,14 @@ function stats(s) {
     cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
     shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0)), weaponMod: weapon};
 }
+// prodej lodí: 50 % ceny × stav trupu (60–100 %), polovina tokenů zpět
+function shipSellValue(s) { const c = shipConfig(s), st = stats(s); return {money: Math.round(c.price * .5 * (.6 + .4 * Math.max(0, Math.min(1, s.hp / st.hullMax)))), tok: Math.floor(c.tok * .5)}; }
+function shipSellBlock(s) {
+  if (s.m) return s.m.escortOf ? 'Loď doprovází konvoj – nelze prodat' : 'Loď je na cestě – nelze prodat';
+  if (s.auto) return 'Loď těží sama – nejdřív ji zastav';
+  if (S.ships.filter(x => x.role === s.role).length <= 1) return 'Nemůžeš prodat poslední loď této role';
+  return '';
+}
 function shipConfig(s) { return SHIPS.find(b=>b.mk===s.mk && b.role===(s.role||'cargo')) || SHIPS.find(b=>b.mk===s.mk && b.role==='cargo') || SHIPS[0]; }
 const contractReward = o => Math.round(o.reward * (1 + .10 * (S?.tech?.contracts || 0)));
 const shipName = s => `Mk${s.mk} ${shipConfig(s).n.toUpperCase()} #${s.id}`;
@@ -516,7 +524,8 @@ SCREENS.ships = v => {
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
       h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${shipConfig(s).roleName}</span></div>
         <div class="sub" style="margin-top:6px">${role==='cargo'?`NÁKLAD ${st.cap} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${st.cap} kg · LASER ×${st.mine.toFixed(1)}`}</div>
-        ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}</div>`;
+        ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
+        <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
     }
   }
   v.innerHTML=h;
@@ -699,6 +708,11 @@ const ACT = {
       S.tokens += tok; S.stats.mined += n;
       if (n || tok) { toast('Přivezeno: ' + (parts.join(', ') || '') + (tok ? ' +' + tok + ' ◈' : ''), 'ok'); log('Těžba: <b>' + (parts.join(', ') || '—') + '</b>'); }
       render(); }); },
+  sellShip: d => { const s = S.ships.find(x => x.id === +d.id); if (!s) return; const why = shipSellBlock(s); if (why) return toast(why, 'bad');
+    const v = shipSellValue(s), mods = Object.values(s.modules || {}).filter(Boolean);
+    if (!confirm(`Prodat ${shipName(s)} za ${money(v.money)}${v.tok ? ' + ' + v.tok + ' ◈' : ''}?\nUpgrady lodi se ztratí, nasazené moduly se vrátí do skladu.`)) return;
+    mods.forEach(id => invAdd(id, 1)); S.ships = S.ships.filter(x => x !== s); if (ui.fleet === s.id) ui.fleet = null;
+    S.money += v.money; S.tokens += v.tok; sfx('sale'); log(`Prodána loď <b>${shipName(s)}</b> za ${money(v.money)}`); toast(`Prodáno: ${shipName(s)} · +${money(v.money)}${v.tok ? ' +' + v.tok + ' ◈' : ''}`, 'ok'); render(); },
   sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
   redeemCode: () => redeemSecretCode(),
   saveMenu: () => showSaveSlots(),

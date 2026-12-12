@@ -215,3 +215,8 @@ h2{font-family:var(--disp);font-size:15px;letter-spacing:-.02em;text-transform:u
 .order-item{display:flex;align-items:center;gap:8px;margin-top:6px;padding:5px 0}
 .order-item .sub{font-size:9px;margin-top:2px}
 .order-item .btn{flex:none}
+
+/* Zaoblené rohy (2px) všude; kruhové prvky a odznak mají vlastní poloměr výše */
+:root{--radius:2px}
+*{border-radius:var(--radius)}
+.card::before,.slot::before,.save-slot::before{border-radius:var(--radius) 0 0 var(--radius)}

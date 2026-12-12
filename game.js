@@ -94,12 +94,13 @@ function normalizeState() {
   S.ships.forEach(sh=>{ sh.shieldHp=Math.min(sh.shieldHp,stats(sh).shieldMax); if(sh.shieldHp===0 && stats(sh).shieldMax>0) sh.shieldHp=stats(sh).shieldMax; });
   S.stats = Object.assign({delivered: 0, earned: 0, kills: 0, mined: 0}, S.stats);
   S.tech = Object.assign({contracts: 0, fleetSpeed: 0, doubleOre: 0}, S.tech);
+  S.ships.forEach(sh => { const a = sh.auto; if (a && (sh.role !== 'mining' || !autoRock(a.ore))) sh.auto = null; else if (a) { a.t = Number.isFinite(a.t) ? a.t : Date.now(); a.carry = Number(a.carry) || 0; a.tripEnd = Number(a.tripEnd) || 0; } });
 }
 function startSave(slot) {
   activeSaveId = slot.id; S = slot.state; normalizeState();
   ui.screen = 'map'; ui.sel = null; ui.fleet = null;
   $('#nav').style.display = ''; $('#gearButton').hidden = false;
-  tickShips(); tickPrint(); tickOrders(); render(); save();
+  tickShips(); tickAuto(); tickPrint(); tickOrders(); render(); save();
 }
 function createSave() {
   const slots = readSaveSlots();
@@ -299,6 +300,35 @@ function tickShips() {
   }
   return ch;
 }
+/* automatická těžba těžebních lodí */
+const AUTO_EFF = .08, AUTO_OFFLINE_MAX = 12 * 3600 * 1000; // výkon oproti ručnímu laseru; max. započtený čas offline
+const autoRock = id => ROCKS.find(r => r.id === id);
+const autoRate = (st, id) => { const r = autoRock(id); return 60 * 22 * st.mine * r.k / (3 * r.hard) * AUTO_EFF * (1 + (st.doubleOre || 0)); }; // ks / min
+const autoTripMs = st => 15000 / st.spd;
+const autoCapUnits = (st, id) => Math.max(1, Math.floor(st.cap / ITEMS[id].w));
+function updateAuto(s, now) {
+  const a = s.auto; if (!a) return 0;
+  const st = stats(s), rate = autoRate(st, a.ore) / 60000, capU = autoCapUnits(st, a.ore), trip = autoTripMs(st);
+  let t = Math.max(a.t, now - AUTO_OFFLINE_MAX), got = 0, guard = 0;
+  while (t < now && guard++ < 4000) {
+    if (a.tripEnd) { if (now >= a.tripEnd) { t = Math.max(t, a.tripEnd); a.tripEnd = 0; } else break; }
+    else {
+      const tFill = (capU - a.carry) / rate;
+      if (t + tFill <= now) { t += tFill; invAdd(a.ore, capU); S.stats.mined += capU; got += capU; a.carry = 0; a.tripEnd = t + trip; }
+      else { a.carry += rate * (now - t); t = now; }
+    }
+  }
+  a.t = now; a.total = (a.total || 0) + got;
+  return got;
+}
+function tickAuto() {
+  const now = Date.now(); let ch = false;
+  for (const s of S.ships) if (s.auto) {
+    const n = updateAuto(s, now);
+    if (n > 0) { ch = true; const nm = ITEMS[s.auto.ore].n; log(`<b>${shipName(s)}</b> vyložila ${n}× ${nm}`); toast(`${shipName(s)}: vyloženo ${n}× ${nm}`, 'ok'); sfx('collect'); }
+  }
+  return ch;
+}
 function tickPrint() {
   let ch = false; const now = Date.now();
   for (const pr of S.printers) if (pr.job && now >= pr.job.t1) {
@@ -375,7 +405,7 @@ SCREENS.map = v => {
       else if(mission) {const p2=PLANETS[mission.p];
       if (!mission.outDone) { status = `<span class="or">→ ${p2.n}</span> <span class="mut">dorazí za</span> <span data-cd="${mission.tOut}" class="mono"></span>`; bar = `<div class="bar" style="margin-top:6px"><i data-pr="${mission.t0},${mission.tOut}"></i></div>`; }
       else { status = `<span class="or">← návrat</span> <span class="mut">za</span> <span data-cd="${mission.tBack}" class="mono"></span>`; bar = `<div class="bar w" style="margin-top:6px"><i data-pr="${mission.tOut},${mission.tBack}"></i></div>`; } }
-    } else status = `<span class="ok">V HANGÁRU</span>`;
+    } else status = s.auto ? `<span class="or">AUTO TĚŽBA · ${ITEMS[s.auto.ore].n}</span>` : `<span class="ok">V HANGÁRU</span>`;
     const hpPct = s.hp / st.hullMax * 100, dmg = st.hullMax - s.hp;
     h += `<div class="card ${s.m ? '' : 'dim'}"><div class="row sp"><div class="grow"><div class="big">${shipName(s)}</div><div style="font-size:11px;margin-top:3px">${status}</div></div>
       ${dmg > 0 && !s.m ? `<button class="btn sm or" data-act="repair" data-id="${s.id}">Opravit ${money(Math.ceil(dmg * 1.5))}</button>` : ''}</div>${bar}
@@ -456,13 +486,25 @@ SCREENS.mine = v => {
     <div class="card dim"><div class="log"><div><b>Levý palec</b> – joystick, loď se řídí táhnutím.</div><div><b>TĚŽIT</b> – drž u asteroidu (laser míří na nejbližší).</div>
     <div>Rudy: ${Object.keys(ITEMS).filter(k => ITEMS[k].t === 'ruda').map(k => `<span style="color:${ITEMS[k].c}">${ITEMS[k].n}</span>`).join(' · ')}</div>
     <div>Platina, diamant, uran, hélium-3 a hlavně <b>ropadium</b> jsou vzácné – hledej je na radaru. Ropadium má šanci dát token ◈.</div></div></div><div class="sec">Vyber loď</div>`;
-  const idle = S.ships.filter(s => s.role==='mining'&&!s.m);
-  if (!idle.length) h += `<div class="empty">Všechny lodě jsou na cestě s objednávkou.</div>`;
-  for (const s of idle) {
+  const miners = S.ships.filter(s => s.role === 'mining' && !s.m);
+  if (!miners.length) h += `<div class="empty">Nemáš žádnou volnou těžební loď.</div>`;
+  const now = Date.now();
+  for (const s of miners) {
     const st = stats(s);
-    h += `<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">NOSNOST ${st.cap} kg · RYCHLOST ×${st.spd.toFixed(2)} · LASER ×${st.mine.toFixed(1)}</div></div>
-      <button class="btn or" data-act="mineGo" data-id="${s.id}">Vyletět ▸</button></div></div>`;
+    if (s.auto) {
+      updateAuto(s, now);
+      const a = s.auto, it = ITEMS[a.ore], capU = autoCapUnits(st, a.ore), rate = autoRate(st, a.ore), trip = a.tripEnd > 0;
+      h += `<div class="card sel"><div class="row">${icon(a.ore)}<div class="grow"><div class="row sp"><div class="big">${shipName(s)}</div><span class="tag">AUTO</span></div>
+        <div class="sub">${trip ? 'VOZÍ NÁKLAD NA ZÁKLADNU' : 'TĚŽÍ'} · ${it.n.toUpperCase()} · ${rate.toFixed(1)} ks/min</div></div></div>
+        <div class="bar" style="margin:8px 0"><i style="width:${trip ? 100 : Math.min(100, a.carry / capU * 100)}%${trip ? ';background:#fff' : ''}"></i></div>
+        <div class="row sp"><span class="mut" style="font-size:10px">${trip ? 'zpět za ' : 'v nákladu '}${trip ? `<span class="mono" data-cd="${a.tripEnd}"></span>` : `${Math.floor(a.carry)} / ${capU} ks`} · celkem vytěženo ${a.total || 0} ks</span>
+        <button class="btn sm ghost" data-act="autoStop" data-id="${s.id}">Zastavit</button></div></div>`;
+    } else {
+      h += `<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">NOSNOST ${st.cap} kg · RYCHLOST ×${st.spd.toFixed(2)} · LASER ×${st.mine.toFixed(1)}</div></div></div>
+        <div class="btns" style="margin-top:8px"><button class="btn or" data-act="mineGo" data-id="${s.id}">Vyletět ▸</button><button class="btn" data-act="autoOpen" data-id="${s.id}">Auto těžba</button></div></div>`;
+    }
   }
+  h += `<div class="sub" style="margin-top:6px">AUTO TĚŽBA: loď těží vybranou rudu sama, plný náklad sama odveze na základnu a pokračuje – i když je hra zavřená (max. 12 h). Jen těžební lodě.</div>`;
   v.innerHTML = h;
 };
 
@@ -472,7 +514,7 @@ SCREENS.ships = v => {
   for(const role of ['cargo','defense','mining']){
     const list=S.ships.filter(s=>s.role===role);h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
-      h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${shipConfig(s).roleName}</span></div>
+      h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${shipConfig(s).roleName}</span></div>
         <div class="sub" style="margin-top:6px">${role==='cargo'?`NÁKLAD ${st.cap} kg · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:role==='defense'?`ÚTOK ${st.atk.toFixed(0)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${st.shieldMax}`:`NÁKLAD ${st.cap} kg · LASER ×${st.mine.toFixed(1)}`}</div>
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}</div>`;
     }
@@ -640,7 +682,17 @@ const ACT = {
   tokBuy: d => { const t = TOKEN_SHOP.find(x => x.id === d.id), c = t.slot ? slotCost() : t.cost;
     if (t.slot && S.printers.length >= 4) return; if (S.tokens < c) return toast('Nemáš dost tokenů ◈', 'bad');
     S.tokens -= c; sfx('purchase'); if (t.slot) S.printers.push({job: null}); else for (const k in t.give) invAdd(k, t.give[k]); toast('Koupeno: ' + t.n, 'ok'); render(); },
-  mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.role!=='mining') return;
+  autoOpen: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || s.role !== 'mining') return; const st = stats(s);
+    openModal(`<div class="row sp"><h1>Auto těžba</h1><button class="btn sm ghost" data-act="close">✕</button></div><div class="sub" style="margin-bottom:10px">${shipName(s)} · vyber rudu, kterou bude loď těžit sama.</div>` +
+      ROCKS.map(r => { const rt = autoRate(st, r.id); return `<div class="card"><div class="row sp"><div class="row grow">${icon(r.id)}<div><div class="big">${ITEMS[r.id].n.toUpperCase()}</div><div class="sub">${rt.toFixed(1)} ks/min · ~${money(rt * ITEMS[r.id].v)}/min</div></div></div>
+        <button class="btn sm or" data-act="autoStart" data-id="${s.id}" data-ore="${r.id}">Spustit</button></div></div>`; }).join('')); },
+  autoStart: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || s.role !== 'mining' || !autoRock(d.ore)) return;
+    s.auto = {ore: d.ore, t: Date.now(), carry: 0, tripEnd: 0, total: 0}; sfx('dispatch'); log(`<b>${shipName(s)}</b> začala sama těžit: ${ITEMS[d.ore].n}`);
+    closeModal(); toast('Loď těží sama', 'ok'); render(); },
+  autoStop: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || !s.auto) return; updateAuto(s, Date.now());
+    const a = s.auto, n = Math.floor(a.carry); if (n > 0) { invAdd(a.ore, n); S.stats.mined += n; } s.auto = null;
+    toast(n > 0 ? `Loď zastavena, vyloženo ${n}× ${ITEMS[a.ore].n}` : 'Loď zastavena', 'ok'); render(); },
+  mineGo: d => { const s = S.ships.find(x => x.id === +d.id); if (!s || s.m || s.auto || s.role!=='mining') return;
     Mining.start(stats(s), shipName(s), (haul, tok) => {
       let n = 0, parts = [];
       for (const k in haul) { invAdd(k, haul[k]); n += haul[k]; parts.push(haul[k] + '× ' + ITEMS[k].n); }
@@ -795,7 +847,8 @@ document.addEventListener('click', e => {
 /* ---------------- hlavní smyčka ---------------- */
 function tick() {
   if (!S) return;
-  const a = tickShips(), b = tickPrint(), c = tickOrders();
+  const a0 = tickAuto(), a = tickShips() || (a0 && ui.screen === 'mine'), b = tickPrint(), c = tickOrders();
+  if (ui.screen === 'mine' && !Mining.running && $('#modal').hidden && (ui.dtick = (ui.dtick || 0) + 1) % 4 === 0) render();
   if (a || b || (c && ui.screen === 'orders' && $('#modal').hidden)) { if ($('#modal').hidden || a) render(); }
   else { hud(); updateTimers(); }
 }

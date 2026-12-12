@@ -388,7 +388,7 @@ SCREENS.settings = v => {
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
       <div class="changelog-entry"><span class="changelog-label">VZHLED</span><div><b>Tmavý a světlý režim</b><p>Vzhled si můžeš přepnout v nastavení. Volba se ukládá.</p></div></div>
-      <div class="changelog-entry"><span class="changelog-label">KÓDY</span><div><b>Jednorázové bonusy</b><p>100 různých kódů dává vlastní částku peněz a surovinový bonus. Napiš <code>(codes)</code> pro jejich seznam.</p></div></div>
+      <div class="changelog-entry"><span class="changelog-label">BONUSY</span><div><b>Jednorázové odměny</b><p>Nové bonusy přidávají rozdílné částky peněz a suroviny.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">KONTRAKTY</span><div><b>Nebezpečné zakázky</b><p>Velké dodávky na vzdálené planety mohou přilákat silnější piráty. Obranný doprovod se hodí.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">FLOTILA</span><div><b>Nákladní, obranné a těžební lodě</b><p>Vyráběj deset úrovní štítů, nákladních prostorů a zbraní a vybavuj jimi lodě.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">ULOŽENÍ</span><div><b>Až osm pozic</b><p>Vytvoř si více uložených her a mezi nimi přepínej v nastavení.</p></div></div>

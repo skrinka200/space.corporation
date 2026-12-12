@@ -175,7 +175,7 @@ const SHIP_ROLES = {
   mining:{n:'Těžební',slots:['cargo','weapon'],spd:1.05,cap:.8,hull:.95,arm:1,atk:1.2,fuel:.95}
 };
 const SHIPS = SHIP_LEVELS.flatMap(base => Object.entries(SHIP_ROLES).map(([role, cfg]) => ({
-  ...base, role, roleName:cfg.n, slots:cfg.slots, n:`${cfg.n} ${base.n}`,
+  ...base, role, roleName:cfg.n, slots:base.capital?['shield','cargo','weapon']:cfg.slots, n:`${cfg.n} ${base.n}`,
   spd:+(base.spd*cfg.spd).toFixed(2), cap:Math.round(base.cap*cfg.cap),
   hull:Math.round(base.hull*cfg.hull), arm:Math.round(base.arm*cfg.arm), atk:+(base.atk*cfg.atk).toFixed(1), fuel:+(base.fuel*cfg.fuel).toFixed(2),
   price:base.mk===1?0:Math.round(base.price*(role==='cargo'?1:role==='defense'?1.1:.95)), tok:base.tok

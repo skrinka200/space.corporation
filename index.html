@@ -12,11 +12,11 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <link rel="apple-touch-icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=13">
+<link rel="stylesheet" href="./style.css?v=14">
 <script>
 /* barva rozhraní (výchozí oranžová) – načte se hned, aby neblikala */
 window.SPACECO_THEME=(function(){
-  var KEY='spaceco-accent',DEF='#ff5a00',cur=DEF;
+  var KEY='spaceco-accent',MODE_KEY='spaceco-mode',DEF='#ff5a00',cur=DEF,mode='dark';
   function ok(c){return /^#[0-9a-f]{6}$/i.test(c||'');}
   function rgb(c){return [parseInt(c.slice(1,3),16),parseInt(c.slice(3,5),16),parseInt(c.slice(5,7),16)];}
   function hex(a){return '#'+a.map(function(x){return ('0'+Math.round(x).toString(16)).slice(-2);}).join('');}
@@ -28,13 +28,21 @@ window.SPACECO_THEME=(function(){
     r.setProperty('--or-rgb',v.join(','));
     r.setProperty('--on-or',lum>.5?'#000':'#fff');
   }
+  function applyMode(m){
+    mode=m==='light'?'light':'dark';document.documentElement.dataset.theme=mode;document.documentElement.style.colorScheme=mode;
+    var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=mode==='light'?'#f3f1ec':'#000000';
+  }
   var s;try{s=localStorage.getItem(KEY);}catch(e){}
   apply(ok(s)?s:DEF);
+  var savedMode;try{savedMode=localStorage.getItem(MODE_KEY);}catch(e){}
+  applyMode(savedMode);
   return {
     def:DEF,
     get accent(){return cur;},
+    get mode(){return mode;},
     rgba:function(a){return 'rgba('+rgb(cur).join(',')+','+a+')';},
-    set:function(c){if(!ok(c))return;apply(c);try{localStorage.setItem(KEY,cur);}catch(e){}}
+    set:function(c){if(!ok(c))return;apply(c);try{localStorage.setItem(KEY,cur);}catch(e){}},
+    setMode:function(m){if(m!=='light'&&m!=='dark')return;applyMode(m);try{localStorage.setItem(MODE_KEY,mode);}catch(e){}}
   };
 })();
 </script>
@@ -91,7 +99,7 @@ window.SPACECO_THEME=(function(){
 
 <script src="./data.js?v=4"></script>
 <script src="./mining.js?v=7"></script>
-<script src="./game.js?v=23"></script>
+<script src="./game.js?v=24"></script>
 <script>
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));

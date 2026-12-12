@@ -379,6 +379,9 @@ SCREENS.settings = v => {
   v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div></div>
     <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
     <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
+    <div class="card settings-card"><h2>Vzhled hry</h2><p>Vyber tmavý nebo světlý režim. Volba zůstane uložená i po zavření hry.</p>
+    <div class="theme-options"><button class="btn ${SPACECO_THEME.mode==='dark'?'or':'ghost'}" data-act="themeMode" data-mode="dark" aria-pressed="${SPACECO_THEME.mode==='dark'}">☾ Tmavý</button>
+    <button class="btn ${SPACECO_THEME.mode==='light'?'or':'ghost'}" data-act="themeMode" data-mode="light" aria-pressed="${SPACECO_THEME.mode==='light'}">☀ Světlý</button></div></div>
     <div class="card settings-card"><h2>Barva rozhraní</h2><p>Výchozí je oranžová. Vyber si vlastní barvu nebo zvol libovolnou přes paletu.</p>
     <div class="swatches">${ACCENTS.map(([c, n]) => `<button class="swatch ${SPACECO_THEME.accent === c ? 'on' : ''}" style="background:${c}" title="${n}" aria-label="${n}" data-act="accent" data-c="${c}"></button>`).join('')}
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
@@ -405,7 +408,7 @@ SCREENS.map = v => {
     const nOrd = S.orders.filter(o => o.p === p.id).length, best = S.ships.map(stats).sort((a, b) => b.spd - a.spd)[0];
     h += `<div class="card sel" style="margin-top:10px"><div class="row sp"><div><h2>${p.n}</h2><div class="sub">${p.sp.toUpperCase()}${p.sp === 'Člověk' ? '' : ' · MIMOZEMŠŤANÉ'}</div></div>
       <div style="text-align:right"><div class="mut" style="font-size:9px;letter-spacing:.12em">NEBEZPEČÍ</div>${dng(p.d)}</div></div>
-      <div class="row sp" style="margin-top:8px;font-size:11px"><span class="mut">VZDÁLENOST <b style="color:#fff">${p.r.toFixed(1)} AU</b></span><span class="mut">LET <b style="color:#fff">${mmss(travelMs(p, best))}</b></span><span class="mut">ZAKÁZKY <b class="or">${nOrd}</b></span></div>
+      <div class="row sp" style="margin-top:8px;font-size:11px"><span class="mut">VZDÁLENOST <b style="color:var(--fg)">${p.r.toFixed(1)} AU</b></span><span class="mut">LET <b style="color:var(--fg)">${mmss(travelMs(p, best))}</b></span><span class="mut">ZAKÁZKY <b class="or">${nOrd}</b></span></div>
       <div class="mut" style="font-size:10px;margin-top:6px">POPTÁVKA: ${p.wants.map(w => ITEMS[w].n).join(', ')}</div>
       <div class="btns" style="margin-top:8px"><button class="btn or sm" data-act="filterPlanet" data-id="${p.id}">Zakázky pro tuto planetu</button></div></div>`;
   } else h += `<div class="sub" style="margin:8px 0 0;text-align:center">DOTKNI SE PLANETY PRO DETAIL</div>`;
@@ -487,7 +490,7 @@ function orderModal(oid) {
     const col = chance > .85 ? 'ok' : chance > .55 ? 'or' : 'bad';
     const good = fits && hpOk && fOk;
     h += `<div class="card ${good ? '' : 'dim'}"><div class="row sp"><div class="big">${shipName(s)}</div><button class="btn sm ${good ? 'or' : 'off'}" data-act="dispatch" data-o="${o.id}" data-s="${s.id}">Vyslat</button></div>
-      <div class="row sp" style="margin-top:6px;font-size:10px;flex-wrap:wrap"><span class="${fits ? 'mut' : 'bad'}">NOSNOST ${st.cap} kg</span><span class="mut">OKRUH <b style="color:#fff">${mmss(t)}</b></span><span class="${fOk ? 'mut' : 'bad'}">PALIVO ${money(fuel)}</span>
+      <div class="row sp" style="margin-top:6px;font-size:10px;flex-wrap:wrap"><span class="${fits ? 'mut' : 'bad'}">NOSNOST ${st.cap} kg</span><span class="mut">OKRUH <b style="color:var(--fg)">${mmss(t)}</b></span><span class="${fOk ? 'mut' : 'bad'}">PALIVO ${money(fuel)}</span>
       <span class="${col}">DORUČENÍ ${Math.round(chance * 100)} %</span></div>${!hpOk ? '<div class="bad" style="font-size:10px;margin-top:4px">Trup pod 30 % – nejdřív oprav.</div>' : ''}</div>`;
   }
   openModal(h);
@@ -508,7 +511,7 @@ SCREENS.mine = v => {
       const a = s.auto, it = ITEMS[a.ore], capU = autoCapUnits(st, a.ore), rate = autoRate(st, a.ore), trip = a.tripEnd > 0;
       h += `<div class="card sel"><div class="row">${icon(a.ore)}<div class="grow"><div class="row sp"><div class="big">${shipName(s)}</div><span class="tag">AUTO</span></div>
         <div class="sub">${trip ? 'VOZÍ NÁKLAD NA ZÁKLADNU' : 'TĚŽÍ'} · ${it.n.toUpperCase()} · ${rate.toFixed(1)} ks/min</div></div></div>
-        <div class="bar" style="margin:8px 0"><i style="width:${trip ? 100 : Math.min(100, a.carry / capU * 100)}%${trip ? ';background:#fff' : ''}"></i></div>
+        <div class="bar" style="margin:8px 0"><i style="width:${trip ? 100 : Math.min(100, a.carry / capU * 100)}%${trip ? ';background:var(--highlight)' : ''}"></i></div>
         <div class="row sp"><span class="mut" style="font-size:10px">${trip ? 'zpět za ' : 'v nákladu '}${trip ? `<span class="mono" data-cd="${a.tripEnd}"></span>` : `${Math.floor(a.carry)} / ${capU} ks`} · celkem vytěženo ${a.total || 0} ks</span>
         <button class="btn sm ghost" data-act="autoStop" data-id="${s.id}">Zastavit</button></div></div>`;
     } else {
@@ -718,6 +721,7 @@ const ACT = {
     mods.forEach(id => invAdd(id, 1)); S.ships = S.ships.filter(x => x !== s); if (ui.fleet === s.id) ui.fleet = null;
     S.money += v.money; S.tokens += v.tok; sfx('sale'); log(`Prodána loď <b>${shipName(s)}</b> za ${money(v.money)}`); toast(`Prodáno: ${shipName(s)} · +${money(v.money)}${v.tok ? ' +' + v.tok + ' ◈' : ''}`, 'ok'); render(); },
   accent: d => { SPACECO_THEME.set(d.c); sfx('ui'); render(); },
+  themeMode: d => { SPACECO_THEME.setMode(d.mode); sfx('ui'); render(); },
   sfxToggle: () => { if (window.SPACECO_SFX) window.SPACECO_SFX.toggle(); render(); },
   redeemCode: () => redeemSecretCode(),
   saveMenu: () => showSaveSlots(),
@@ -835,14 +839,14 @@ function drawMap(t) {
   const g = c.createRadialGradient(cx, cy, 2, cx, cy, 30); g.addColorStop(0, SPACECO_THEME.rgba(.9)); g.addColorStop(1, 'rgba(255,90,0,0)');
   c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 30, 0, 6.283); c.fill();
   c.fillStyle = SPACECO_THEME.accent; c.beginPath(); c.arc(cx, cy, 8 + Math.sin(t / 500), 0, 6.283); c.fill();
-  c.fillStyle = '#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
+  c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.font = 'bold 8px ui-monospace,monospace'; c.fillText('HQ', cx - 6, cy + 20);
   const now = Date.now();
   // lodě
   for (const s of S.ships) if (s.m && !s.m.escortOf) {
     const m = s.m, p = PLANETS[m.p]; let f = !m.outDone ? (now - m.t0) / (m.tOut - m.t0) : 1 - (now - m.tOut) / (m.tBack - m.tOut); f = clamp(f, 0, 1);
     const [px, py] = pos(p.r, p.a), [fx, fy] = pos(p.r * f, p.a);
     c.strokeStyle = SPACECO_THEME.rgba(.55); c.setLineDash([3, 4]); c.beginPath(); c.moveTo(cx, cy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
-    c.fillStyle = '#fff'; c.fillRect(fx - 3, fy - 3, 6, 6); c.strokeStyle = SPACECO_THEME.accent; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
+    c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.fillRect(fx - 3, fy - 3, 6, 6); c.strokeStyle = SPACECO_THEME.accent; c.strokeRect(fx - 5.5, fy - 5.5, 11, 11);
   }
   // planety
   for (const p of PLANETS) {
@@ -851,7 +855,7 @@ function drawMap(t) {
     c.fillStyle = p.c; c.beginPath(); c.arc(x, y, rad, 0, 6.283); c.fill();
     if (p.sp === 'Člověk') { c.strokeStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(x, y, rad + 2.5, 0, 6.283); c.stroke(); }
     if (S.orders.some(o => o.p === p.id)) { c.fillStyle = SPACECO_THEME.accent; c.fillRect(x + 5, y - 8, 4, 4); }
-    if (sel) { c.fillStyle = '#fff'; c.font = 'bold 9px ui-monospace,monospace'; const tx = x > w * .6 ? x - 14 - c.measureText(p.n).width : x + 14; c.fillText(p.n, tx, y + 3); }
+    if (sel) { c.fillStyle = SPACECO_THEME.mode==='light'?'#f4f2ee':'#fff'; c.font = 'bold 9px ui-monospace,monospace'; const tx = x > w * .6 ? x - 14 - c.measureText(p.n).width : x + 14; c.fillText(p.n, tx, y + 3); }
   }
 }
 document.addEventListener('click', e => {

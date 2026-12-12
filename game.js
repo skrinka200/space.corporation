@@ -178,7 +178,7 @@ function deleteSave(id) {
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s, role=s.role) {
   const b = shipConfig(s, role), u = s.up, mod=slot=>MODULES[s.modules?.[slot]]?.level||0, shield=mod('shield'), cargo=mod('cargo'), weapon=mod('weapon');
-  return {mk: s.mk, name: b.n, capital:b.capital||null, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
+  return {mk: s.mk, name: b.n, capital:b.capital||null, shieldMod:shield, cargoMod:cargo, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
     cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
     shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0)), weaponMod: weapon};
 }
@@ -599,7 +599,7 @@ SCREENS.ships = v => {
   const labels={cargo:'Nákladní lodě',defense:'Obranné lodě',mining:'Těžební lodě'};
   let h=`<div class="hd"><div><h1>Lodě</h1><div class="sub">FLOTILA · SLOTY · MODULY</div></div><span class="tag">17 MK · 3 ROLE</span></div>`;
   for(const role of ['cargo','defense','mining']){
-    const list=S.ships.filter(s=>s.role===role&&(role==='cargo'||!isCapital(s)));h+=`<div class="sec">${role==='cargo'?'Nákladní lodě a mateřské lodě':labels[role]} · ${list.length}</div>`;
+    const list=S.ships.filter(s=>s.role===role&&!isCapital(s));h+=`<div class="sec">${labels[role]} · ${list.length}</div>`;
     for(const s of list){const st=stats(s),slots=shipConfig(s).slots;
       h+=`<div class="card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'DOPROVOD':'NA CESTĚ'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax} · RYCHLOST ×${st.spd.toFixed(2)}</div></div><span class="tag">${isCapital(s)?'MATEŘSKÁ · VŠECHNY ROLE':shipConfig(s).roleName}</span></div>
         ${isCapital(s)?'<div class="sub" style="margin-top:5px">Jedna loď pro přepravu na zakázky, obranný doprovod i těžbu. Každý úkol ji dočasně přepne do příslušné role.</div>':''}
@@ -607,6 +607,16 @@ SCREENS.ships = v => {
         ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
         <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
     }
+  }
+  const mothers=S.ships.filter(isCapital);
+  h+=`<div class="sec">Mateřské lodě · ${mothers.length}</div>`;
+  if(!mothers.length) h+=`<div class="empty">Zatím nemáš mateřskou loď.</div>`;
+  for(const s of mothers){const st=stats(s),slots=shipConfig(s).slots;
+    h+=`<div class="card capital-card"><div class="row sp"><div><div class="big">${shipName(s)}</div><div class="sub">${s.m?(s.m.escortOf?'OBRANNÝ DOPROVOD':'NA ZAKÁZCE'):s.auto?'AUTO TĚŽBA':'V HANGÁRU'} · TRUP ${Math.round(s.hp)}/${st.hullMax}</div></div><span class="tag">MATEŘSKÁ LOĎ</span></div>
+      <div class="sub" style="margin-top:7px">Jedna loď pro zakázky, obranný doprovod i ruční a automatickou těžbu.</div>
+      <div class="sub" style="margin-top:6px">PŘEPRAVA ${stats(s,'cargo').cap} kg · OBRANA ÚTOK ${stats(s,'defense').atk.toFixed(0)} · TĚŽBA ${stats(s,'mining').cap} kg · LASER ×${stats(s,'mining').mine.toFixed(1)} · ŠTÍT ${Math.round(s.shieldHp||0)}/${stats(s,'defense').shieldMax}</div>
+      ${slots.map(slot=>moduleSlotHtml(s,slot)).join('')}
+      <div class="row sp" style="margin-top:8px"><span class="mut" style="font-size:10px">VÝKUPNÍ CENA</span><button class="btn sm ghost" data-act="sellShip" data-id="${s.id}">Prodat · ${money(shipSellValue(s).money)}${shipSellValue(s).tok ? ' + ' + shipSellValue(s).tok + ' ◈' : ''}</button></div></div>`;
   }
   v.innerHTML=h;
 };
@@ -659,14 +669,14 @@ SCREENS.shop = v => {
   let h = `<div class="hd"><div><h1>Obchod</h1><div class="sub">LODĚ · UPGRADY · TRH · TOKENY</div></div></div>
     <div class="tabs">${[['ships', 'Lodě'], ['upg', 'Upgrady'], ['mkt', 'Trh'], ['tok', 'Tokeny'], ['tech', 'Technologie']].map(([k, n]) => `<button class="${ui.shop === k ? 'on' : ''}" data-act="tab" data-k="shop" data-v="${k}">${n}</button>`).join('')}</div>`;
   if (ui.shop === 'ships') {
-    h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
-    for (const b of SHIPS.filter(x=>x.role===ui.shipRole&&(!x.capital||ui.shipRole==='cargo'))) {
+    h+=`<div class="tabs">${[['cargo','Nákladní'],['defense','Obranné'],['mining','Těžební'],['mothership','Mateřské lodě']].map(([r,n])=>`<button class="${ui.shipRole===r?'on':''}" data-act="tab" data-k="shipRole" data-v="${r}">${n}</button>`).join('')}</div>`;
+    for (const b of SHIPS.filter(x=>x.capital?ui.shipRole==='mothership'&&x.role==='cargo':x.role===ui.shipRole)) {
       const own = b.capital ? S.ships.filter(s=>s.mk===b.mk).length : S.ships.filter(s => s.mk === b.mk&&s.role===b.role).length, can = S.money >= b.price && S.tokens >= b.tok&&!own;
       h += `<div class="card ${can || b.price === 0 ? '' : 'dim'}"><div class="row"><div class="ic" style="width:46px;height:46px;font-size:15px;color:var(--or);border-color:var(--or)">Mk${b.mk}</div>
         <div class="grow"><div class="row sp"><div class="big">${b.n.toUpperCase()}</div>${own ? `<span class="tag w">MÁŠ ${own}×</span>` : ''}</div>
         <div class="sub" style="line-height:1.6">RYCHLOST ×${b.spd.toFixed(2)} · NOSNOST ${b.cap} kg<br>TRUP ${b.hull} · ODOLNOST ${b.arm} · ÚTOK ${b.atk} · PALIVO ×${b.fuel.toFixed(2)}</div></div></div>
-        <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
-        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.role}">${b.price === 0 ? 'Startovní' : 'Koupit'}</button></div></div>`;
+      <div class="row sp" style="margin-top:8px"><b class="big">${b.price ? money(b.price) : 'ZDARMA'}${b.tok ? ` <span class="or">+ ${b.tok}◈</span>` : ''}</b>
+        <button class="btn sm ${b.price === 0 ? 'off' : can ? 'or' : 'off'}" data-act="buyShip" data-mk="${b.mk}" data-role="${b.capital?'cargo':b.role}">${b.price === 0 ? 'Startovní' : own ? 'Zakoupeno' : 'Koupit'}</button></div></div>`;
     }
   } else if (ui.shop === 'upg') {
     if (ui.fleet == null || !S.ships.find(s => s.id === ui.fleet)) ui.fleet = S.ships[0].id;
@@ -805,6 +815,7 @@ function showCodeList() {
   const chips=(codes,used=false)=>`<div class="code-grid">${codes.map(code=>`<div class="code-pill"><code>${code}</code>${used&&S.usedCodes.includes(code.toLowerCase())?'<small>POUŽITO</small>':''}</div>`).join('')}</div>`;
   const once=`<div class="code-grid once-grid">${ONE_TIME_CODES.map(code=>{const key=code.toLowerCase(),prize=ONE_TIME_REWARDS[key],used=S.usedCodes.includes(key);return `<div class="code-pill"><code>${code}</code><small>${money(prize.money)} + ${prize.qty}× ${ITEMS[prize.item].n}${used?' · POUŽITO':''}</small></div>`;}).join('')}</div>`;
   const shipCodes=['cargo','defense','mining'].flatMap(role=>Array.from({length:15},(_,i)=>`ship${role}${i+1}giveme`));
+  const motherCodes=['shipprometheusgiveme','shipodysseygiveme'];
   const oldShips=Array.from({length:15},(_,i)=>`shipmk${i+1}givemeship`);
   const moduleCodes=['shield','cargo','weapon'].flatMap(type=>Array.from({length:10},(_,i)=>`${type}module${i+1}giveme`));
   const materialCodes=Object.keys(ITEMS).filter(id=>ITEMS[id].t==='ruda').map(id=>`material_${id}_giveme`);
@@ -814,6 +825,7 @@ function showCodeList() {
     <div class="sec">Jednorázové · každé má vlastní odměnu</div>${once}
     <div class="sec">Peníze a tokeny · opakovaně</div>${chips(['money[částka]givemeusd','token[počet]givemetokens','Příklad: money500givemeusd','Příklad: token100givemetokens'])}
     <div class="sec">Lodě · opakovaně</div><div class="code-help-note">Kódy pro role přijímají úroveň Mk1–Mk15.</div>${chips(shipCodes)}
+    <div class="sec">Mateřské lodě · každou lze získat jen jednou</div>${chips(motherCodes)}
     <div class="code-help-note">Starší kód pro nákladní loď Mk1–Mk15:</div>${chips(oldShips)}
     <div class="sec">Moduly · opakovaně</div>${chips(moduleCodes)}
     <div class="sec">Rudy · opakovaně, 10 kusů</div>${chips(materialCodes)}
@@ -841,12 +853,17 @@ function redeemSecretCode() {
     }
   }
   if (!message) {
+    const capitalCode=code.match(/^ship(prometheus|odyssey)giveme$/);
     const roleShip=code.match(/^ship(cargo|defense|mining)(1[0-5]|[1-9])giveme$/);
     const ship = code.match(/^shipmk(1[0-5]|[1-9])givemeship$/);
     const module=code.match(/^(shield|cargo|weapon)module(10|[1-9])giveme$/);
     const material = code.match(/^material_([a-z0-9_]+)_giveme$/);
     const item = code.match(/^item_([a-z0-9_]+)_giveme$/);
-    if(roleShip){
+    if(capitalCode){
+      const base=SHIP_LEVELS.find(x=>x.capital===capitalCode[1]);
+      if(S.ships.some(s=>s.mk===base.mk))return toast('Tuhle mateřskou loď už máš.','bad');
+      S.ships.push(newShip(base.mk,S.nid++,'cargo')); message=`Přidána mateřská loď ${base.n}`;
+    } else if(roleShip){
       const role=roleShip[1],mk=Number(roleShip[2]),conf=SHIPS.find(x=>x.role===role&&x.mk===mk);
       S.ships.push(newShip(mk,S.nid++,role));message=`Přidána loď Mk${mk} ${conf.n}`;
     } else if(module){

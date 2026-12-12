@@ -55,16 +55,40 @@ const Mining = (() => {
   }
 
   // rozměry a tvar lodi podle Mk (1–15); nos směřuje do +x
-  function dims(mk) {
+  function dims(mk, capital) {
+    if (capital === 'prometheus') return {mk, k:3.3, t:6, v:0, L:58, W:31, eng:4, capital};
+    if (capital === 'odyssey') return {mk, k:4.2, t:7, v:1, L:76, W:45, eng:6, capital};
     mk = Math.max(1, Math.min(15, mk || 1));
     const k = 1 + (mk - 1) * .06, t = Math.ceil(mk / 3), v = (mk - 1) % 3;
     return {mk, k, t, v, L: 16 * k, W: 9 * k, eng: t <= 1 ? 1 : t <= 3 ? 2 : 3};
   }
   function muzzles(d, twin) { // místa, odkud vycházejí lasery (lokální souřadnice lodi)
+    if (d.lasers === 5) return [-.52, -.26, 0, .26, .52].map(y => [d.L * .54, d.W * y]);
     return twin ? [[d.L * .45, -d.W * .72], [d.L * .45, d.W * .72]] : [[d.L, 0]];
   }
   function shipPath(d) {
     const {L, W, t, v} = d;
+    if (d.capital === 'prometheus') {
+      // Prometheus: dlouhý centrální trup se dvěma širokými šípovitými křídly a bočními gondolami.
+      ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L * .55, -W * .18); ctx.lineTo(L * .12, -W * .32); ctx.lineTo(-L * .7, -W * .28); ctx.lineTo(-L, 0); ctx.lineTo(-L * .7, W * .28); ctx.lineTo(L * .12, W * .32); ctx.lineTo(L * .55, W * .18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(L * .08, s * W * .28); ctx.lineTo(-L * .28, s * W * 1.05); ctx.lineTo(-L * .62, s * W * .94); ctx.lineTo(-L * .42, s * W * .22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.rect(-L * .72, s * W * .72 - W * .1, L * .42, W * .2); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(L * .28, -W * .1, L * .2, W * .2);
+      return [-W * .72, W * .72];
+    }
+    if (d.capital === 'odyssey') {
+      // Odyssey: široká mateřská loď se dvěma podélnými palubami a šesti motory.
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(L * .74, s * W * .12); ctx.lineTo(L * .28, s * W * .3); ctx.lineTo(-L * .68, s * W * .26); ctx.lineTo(-L, s * W * .14); ctx.lineTo(-L * .82, s * W * .06); ctx.lineTo(L * .24, s * W * .08); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(L * .06, s * W * .22); ctx.lineTo(-L * .05, s * W * 1.05); ctx.lineTo(-L * .5, s * W * .92); ctx.lineTo(-L * .3, s * W * .2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.rect(-L * .92, s * W * .58 - W * .09, L * .35, W * .18); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(L, 0); ctx.lineTo(L * .35, -W * .2); ctx.lineTo(-L * .5, -W * .18); ctx.lineTo(-L * .72, 0); ctx.lineTo(-L * .5, W * .18); ctx.lineTo(L * .35, W * .2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(L * .18, -W * .13, L * .24, W * .26);
+      return [-W * .58, -W * .35, -W * .12, W * .12, W * .35, W * .58];
+    }
     // trup
     ctx.beginPath(); ctx.moveTo(L, 0);
     ctx.lineTo(L * .15, -W * (.62 + .08 * v)); ctx.lineTo(-L * .7, -W * .5); ctx.lineTo(-L * .55, 0);
@@ -135,7 +159,8 @@ const Mining = (() => {
     playSfx('start');
     $('#mShip').textContent = name;
     resize();
-    sd = dims(stats.mk); twin = (stats.weaponMod || 0) > 0;
+    sd = dims(stats.mk, stats.capital); twin = (stats.weaponMod || 0) > 0;
+    sd.lasers = twin ? (sd.capital ? 5 : 2) : 1;
     ship = {x: WORLD / 2, y: WORLD / 2, vx: 0, vy: 0, a: -Math.PI / 2, tgt: null, tgt2: null};
     ast = []; for (let i = 0; i < 70; i++) ast.push(spawnRock(true));
     stars = []; for (let i = 0; i < 160; i++) stars.push({x: Math.random(), y: Math.random(), z: rnd(.15, .8), s: rnd(.6, 1.8)});
@@ -248,8 +273,12 @@ const Mining = (() => {
     if (laser && ship.tgt) {
       if (performance.now() - lastLaserSfx > 170) { playSfx('laser'); lastLaserSfx = performance.now(); }
       const t1 = ship.tgt, t2 = ship.tgt2;
-      mineHit(t1, 22 * st.mine, dt);
-      if (twin && t2) mineHit(t2, 22 * st.mine * .6, dt);
+      if (sd.lasers === 5) {
+        for (let i = 0; i < 5; i++) mineHit(i % 2 && t2 ? t2 : t1, 22 * st.mine, dt);
+      } else {
+        mineHit(t1, 22 * st.mine, dt);
+        if (twin && t2) mineHit(t2, 22 * st.mine * .6, dt);
+      }
     }
     for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.l -= dt; }
     sparks = sparks.filter(s => s.l > 0);
@@ -313,7 +342,7 @@ const Mining = (() => {
     // lasery – vycházejí z hlavní lodi (jeden z přídě, s modulem zbraně dva z křídel)
     const shx = ship.x - cam.x, shy = ship.y - cam.y, ca = Math.cos(ship.a), sa = Math.sin(ship.a);
     if (laser && ship.tgt) {
-      const ms = muzzles(sd, twin), tg = [ship.tgt, twin ? ship.tgt2 : null];
+      const ms = muzzles(sd, twin), tg = sd.lasers === 5 ? ms.map((_, i) => i % 2 && ship.tgt2 ? ship.tgt2 : ship.tgt) : [ship.tgt, twin ? ship.tgt2 : null];
       ms.forEach(([mx, my], i) => {
         const a = tg[i]; if (!a || a.hp <= 0 || haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) return;
         const ox = shx + ca * mx - sa * my, oy = shy + sa * mx + ca * my;

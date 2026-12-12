@@ -14,7 +14,7 @@ function createOneTimeCodes(){
   return codes;
 }
 const ONE_TIME_CODES=createOneTimeCodes();
-const ONE_TIME_MATERIALS=Object.keys(ITEMS).filter(id=>['ruda','výrobek','stroj'].includes(ITEMS[id].t)&&id!=='qcore');
+const ONE_TIME_MATERIALS=['stone','coal','ice','iron','copper','aluminum','silicon','titanium','lithium','obsidian','gold','platinum','diamond','uranium','helium3','ropadium','water','food','fuel','iron_plate','steel','cable','chip','alloy','medkit','battery','tool','solar','li_battery','jewel','fuel_rod','cpu','drill','generator','mlaser','hydro','reactor','shield','robot','warp'];
 const ONE_TIME_REWARDS=Object.fromEntries(ONE_TIME_CODES.map((code,i)=>[code.toLowerCase(),{
   money:100+i*50,item:ONE_TIME_MATERIALS[i%ONE_TIME_MATERIALS.length],qty:1+(i%8)
 }]));
@@ -164,7 +164,7 @@ function deleteSave(id) {
 /* ---------------- pomocné herní funkce ---------------- */
 function stats(s) {
   const b = shipConfig(s), u = s.up, mod=slot=>MODULES[s.modules?.[slot]]?.level||0, shield=mod('shield'), cargo=mod('cargo'), weapon=mod('weapon');
-  return {mk: s.mk, name: b.n, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
+  return {mk: s.mk, name: b.n, capital:b.capital||null, spd: b.spd * (1 + .12 * u.eng) * (1 + .06 * (S?.tech?.fleetSpeed || 0)), fuel: b.fuel * (1 - .07 * u.eng),
     cap: Math.round(b.cap * (1 + .15 * u.cargo) * (1 + cargo*.18)), hullMax: Math.round(b.hull * (1 + .12 * u.armor)),
     shieldMax:shield*35, arm: b.arm + 2 * u.armor + shield*7, atk: b.atk * (1 + .15 * u.weap) * (1 + weapon*.13), mine: (1 + (b.mk - 1) * .4)*(1+weapon*.05), doubleOre: Math.min(.4, .08 * (S?.tech?.doubleOre || 0)), weaponMod: weapon};
 }
@@ -435,6 +435,7 @@ SCREENS.settings = v => {
     <input type="color" id="accentPick" class="swatch-custom ${ACCENTS.some(a => a[0] === SPACECO_THEME.accent) ? '' : 'on'}" value="${SPACECO_THEME.accent}" title="Vlastní barva" aria-label="Vlastní barva"></div></div>
     <div class="card settings-card changelog-card"><div class="row sp"><div><h2>Changelog</h2><p>Poslední novinky a změny ve hře.</p></div><span class="tag">NOVINKY</span></div>
     <div class="changelog-list">
+      <div class="changelog-entry"><span class="changelog-label">SUROVINY</span><div><b>Nové minerály a výrobky</b><p>Přibyly nové těžitelné suroviny a recepty do dílny. Některé využiješ také na moduly a zakázky.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">VZHLED</span><div><b>Tmavý a světlý režim</b><p>Vzhled si můžeš přepnout v nastavení. Volba se ukládá.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">BONUSY</span><div><b>Jednorázové odměny</b><p>Nové bonusy přidávají rozdílné částky peněz a suroviny.</p></div></div>
       <div class="changelog-entry"><span class="changelog-label">KONTRAKTY</span><div><b>Nebezpečné zakázky</b><p>Velké dodávky na vzdálené planety mohou přilákat silnější piráty. Obranný doprovod se hodí.</p></div></div>

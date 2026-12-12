@@ -30,6 +30,30 @@ const mmss = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); const h = Math
 
 /* ---------------- stav ---------------- */
 let S, ui = {screen: 'map', shop: 'ships', work: 'craft', sel: null, fleet: null, filter: null, shipRole:'cargo', ready: false};
+let menuIdleTimer=null;
+
+function hideMainMenu(){
+  const menu=$('#mainMenu');if(menu)menu.hidden=true;
+  document.body.classList.remove('menu-idle');clearTimeout(menuIdleTimer);menuIdleTimer=null;
+}
+function resetMainMenuIdle(){
+  if($('#mainMenu')?.hidden)return;
+  document.body.classList.remove('menu-idle');clearTimeout(menuIdleTimer);
+  menuIdleTimer=setTimeout(()=>document.body.classList.add('menu-idle'),10000);
+}
+function showMainMenu(){
+  if(S&&activeSaveId)save();S=null;activeSaveId=null;ui.screen='main';
+  $('#nav').style.display='none';$('#gearButton').hidden=true;$('#view').innerHTML='';
+  $('#mainMenu').hidden=false;resetMainMenuIdle();
+  const video=$('#menuVideo');if(video)video.play().catch(()=>{});
+}
+function openMainSettings(){
+  hideMainMenu();ui.screen='settings';$('#nav').style.display='none';$('#gearButton').hidden=true;render();$('#view').scrollTop=0;
+}
+function exitGame(){
+  try{window.close();}catch(e){}
+  setTimeout(()=>{if(!document.hidden){showMainMenu();toast('Zavři kartu nebo okno pro ukončení hry.','bad');}},300);
+}
 
 function newShip(mk, id, role='cargo') {
   const s = {id, mk, role, hp: 0, shieldHp: 0, modules:{shield:null,cargo:null,weapon:null}, up: {eng: 0, cargo: 0, armor: 0, weap: 0}, m: null};
@@ -70,11 +94,12 @@ function save() {
 }
 function showSaveSlots() {
   if (S && activeSaveId) save();
+  hideMainMenu();
   S = null; activeSaveId = null;
   $('#nav').style.display = 'none';
   $('#gearButton').hidden = true;
   const slots = readSaveSlots();
-  let html = `<div class="hd"><div><h1>Uložené hry</h1><div class="sub">VYBER POZICI NEBO ZAČNI NOVOU HRU · MAX ${MAX_SAVES}</div></div></div>`;
+  let html = `<div class="hd"><div><h1>Uložené hry</h1><div class="sub">VYBER POZICI NEBO ZAČNI NOVOU HRU · MAX ${MAX_SAVES}</div></div><button class="btn sm ghost" data-act="mainMenu">← MENU</button></div>`;
   if (slots.length) {
     html += slots.map((slot, i) => `<div class="card save-slot"><div class="row sp"><div><h2>${slot.name || 'Pozice ' + (i + 1)}</h2><div class="sub">${money(slot.state.money || 0)} · ${slot.state.ships.length} lodí · uloženo ${new Date(slot.updated || slot.created || Date.now()).toLocaleString('cs-CZ')}</div></div><div class="btns"><button class="btn or sm" data-save-action="load" data-id="${slot.id}">Načíst</button><button class="btn ghost sm" data-save-action="delete" data-id="${slot.id}">Smazat</button></div></div></div>`).join('');
   } else {
@@ -97,6 +122,7 @@ function normalizeState() {
   S.ships.forEach(sh => { const a = sh.auto; if (a && (sh.role !== 'mining' || !autoRock(a.ore))) sh.auto = null; else if (a) { a.t = Number.isFinite(a.t) ? a.t : Date.now(); a.carry = Number(a.carry) || 0; a.tripEnd = Number(a.tripEnd) || 0; } });
 }
 function startSave(slot) {
+  hideMainMenu();
   activeSaveId = slot.id; S = slot.state; normalizeState();
   ui.screen = 'map'; ui.sel = null; ui.fleet = null;
   $('#nav').style.display = ''; $('#gearButton').hidden = false;
@@ -376,7 +402,7 @@ const SCREENS = {};
 const ACCENTS = [['#ff5a00', 'Oranžová (výchozí)'], ['#ff3d3d', 'Červená'], ['#ffd400', 'Žlutá'], ['#7dff8a', 'Zelená'], ['#22d3ee', 'Azurová'], ['#4d8dff', 'Modrá'], ['#a45cff', 'Fialová'], ['#ff4fa3', 'Růžová'], ['#ffffff', 'Bílá']];
 SCREENS.settings = v => {
   const soundOn = window.SPACECO_SFX ? window.SPACECO_SFX.enabled : true;
-  v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div></div>
+  v.innerHTML = `<div class="hd"><div><h1>Nastavení</h1><div class="sub">ZVUK, POSTUP A TAJNÉ KÓDY</div></div>${S?'':'<button class="btn sm ghost" data-act="mainMenu">← MENU</button>'}</div>
     <div class="card settings-card"><div class="row sp"><div><h2>Zvukové efekty</h2><p>Zapni nebo vypni herní zvuky. Volba se uloží.</p></div>
     <button class="btn ${soundOn ? 'or' : 'ghost'}" data-act="sfxToggle">${soundOn ? 'SFX zapnuto' : 'SFX vypnuto'}</button></div></div>
     <div class="card settings-card"><h2>Vzhled hry</h2><p>Vyber tmavý nebo světlý režim. Volba zůstane uložená i po zavření hry.</p>
@@ -667,6 +693,7 @@ SCREENS.inv = v => {
 /* ---------------- akce ---------------- */
 const ACT = {
   nav: d => { ui.screen = d.s; render(); $('#view').scrollTop = 0; },
+  mainMenu: () => showMainMenu(),
   tab: d => { ui[d.k] = d.v; render(); },
   fleet: d => { ui.fleet = +d.id; render(); },
   close: () => closeModal(),
@@ -756,6 +783,7 @@ function showCodeList() {
 function redeemSecretCode() {
   const input = $('#secretCode');
   if (!input) return;
+  if(!S)return toast('Nejprve vyber nebo vytvoř uloženou hru.','bad');
   const code = input.value.trim().toLowerCase();
   if(code==='(codes)'){input.value='';showCodeList();return;}
   let message = '';
@@ -800,6 +828,13 @@ function redeemSecretCode() {
   save(); render(); toast('Kód použit: ' + message, 'ok');
 }
 document.addEventListener('click', e => {
+  const menuButton=e.target.closest('[data-main-action]');
+  if(menuButton){
+    if(menuButton.dataset.mainAction==='play')showSaveSlots();
+    else if(menuButton.dataset.mainAction==='settings')openMainSettings();
+    else if(menuButton.dataset.mainAction==='exit')exitGame();
+    return;
+  }
   const sb = e.target.closest('[data-save-action]');
   if (sb) {
     if (sb.dataset.saveAction === 'new') createSave();
@@ -814,11 +849,11 @@ document.addEventListener('click', e => {
 
 /* ---------------- vykreslení ---------------- */
 function render() {
-  if (!S) return;
+  if (!S && ui.screen !== 'settings') return;
   const v = $('#view'), st = v.scrollTop;
   SCREENS[ui.screen](v); v.scrollTop = st;
   $$('#nav button').forEach(b => b.classList.toggle('on', b.dataset.s === ui.screen));
-  hud(); updateTimers();
+  if(S)hud(); updateTimers();
 }
 function hud() {
   $('#hMoney').textContent = money(S.money); $('#hTok').textContent = '◈ ' + S.tokens;
@@ -889,15 +924,16 @@ function boot() {
     'CALIBRATING 3D PRINTERS .... OK', 'ENEMY SIGNATURES DETECTED .. WARN', 'READY.'];
   const el = $('#bootlog'), f = $('#bootfill'); let i = 0;
   const iv = setInterval(() => { el.textContent += lines[i++] + '\n'; f.style.width = (i / lines.length * 100) + '%';
-    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => $('#boot').remove(), 600); }, 350); } }, 260);
+    if (i >= lines.length) { clearInterval(iv); setTimeout(() => { $('#boot').classList.add('out'); setTimeout(() => { $('#boot').remove(); resetMainMenuIdle(); }, 600); }, 350); } }, 260);
 }
 
 document.addEventListener('input', e => { if (e.target.id === 'accentPick') SPACECO_THEME.set(e.target.value); });
 document.addEventListener('change', e => { if (e.target.id === 'accentPick') render(); });
 function init() {
   readSaveSlots();
-  showSaveSlots();
+  showMainMenu();
   boot();
+  ['pointermove','pointerdown','keydown','touchstart'].forEach(type=>document.addEventListener(type,resetMainMenuIdle,{passive:true}));
   setInterval(tick, 500); setInterval(save, 4000);
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else tick(); });

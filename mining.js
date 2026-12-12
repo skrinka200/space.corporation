@@ -63,7 +63,7 @@ const Mining = (() => {
     return {mk, k, t, v, L: 16 * k, W: 9 * k, eng: t <= 1 ? 1 : t <= 3 ? 2 : 3};
   }
   function muzzles(d, twin) { // místa, odkud vycházejí lasery (lokální souřadnice lodi)
-    if (d.lasers === 5) return [-.20, -.10, 0, .10, .20].map(y => [d.L * .70, d.W * y]);
+    if (d.lasers === 5) return Array.from({length:5}, () => [d.L * .70, 0]);
     return twin ? [[d.L * .45, -d.W * .72], [d.L * .45, d.W * .72]] : [[d.L, 0]];
   }
   function shipPath(d) {
@@ -124,10 +124,9 @@ const Mining = (() => {
     // Vestavěné prvky mateřské lodi: štítové emitory a nákladní moduly.
     if(d.capital && d.shieldMod){ctx.save();ctx.strokeStyle='#68d9ff';ctx.globalAlpha=.35+Math.min(.4,d.shieldMod*.045);ctx.lineWidth=1.5+Math.min(3,d.shieldMod*.2);ctx.beginPath();ctx.ellipse(0,0,d.L*1.04,d.W*1.17,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
     if(d.capital && d.cargoMod){const count=Math.min(5,1+Math.ceil(d.cargoMod/2));ctx.save();ctx.fillStyle='#17120d';ctx.strokeStyle='#ffb347';ctx.lineWidth=2;for(const side of [-1,1])for(let i=0;i<count;i++){const x=-d.L*.54+i*d.L*.17,y=side*d.W*.48;ctx.fillRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.strokeRect(x-d.L*.055,y-d.W*.09,d.L*.11,d.W*.18);ctx.beginPath();ctx.moveTo(x-d.L*.04,y);ctx.lineTo(x+d.L*.04,y);ctx.stroke();}ctx.restore();}
-    // Kokpit a pět velkých, přesně srovnaných hlavní zbraňového modulu.
+    // Kokpit; zbraňový modul se projeví pěti výstřely, bez viditelných hlavní na trupu.
     ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(d.L * .2, -d.W * .16, d.L * .28, d.W * .32);
-    if(d.capital&&d.lasers===5){const thick=2+Math.min(4,d.weaponMod*.3);for(const [,y] of muzzles(d,twin)){ctx.fillStyle='#333';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.fillRect(d.L*.31,y-thick*1.25,d.L*.39,thick*2.5);ctx.strokeRect(d.L*.31,y-thick*1.25,d.L*.39,thick*2.5);ctx.fillStyle=SPACECO_THEME.accent;ctx.fillRect(d.L*.66,y-thick*.8,d.L*.045,thick*1.6);}}
-    else for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
+    if(!d.capital) for (const [x, y] of muzzles(d, twin)) { if (!twin) break; ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 2, 8 + d.k * 2, 4); ctx.fillStyle = SPACECO_THEME.accent; ctx.fillRect(x + 4 + d.k * 2, y - 1.5, 2.5, 3); }
   }
 
   let sd = dims(1), twin = false;
@@ -354,8 +353,11 @@ const Mining = (() => {
       ms.forEach(([mx, my], i) => {
         const a = tg[i]; if (!a || a.hp <= 0 || haulWeight() + ITEMS[a.t].w > st.cap + 1e-6) return;
         const ox = shx + ca * mx - sa * my, oy = shy + sa * mx + ca * my;
+        const spread = sd.lasers === 5 ? (i - 2) * 2 : 0;
+        const dx = a.x - cam.x - ox, dy = a.y - cam.y - oy, len = Math.hypot(dx, dy) || 1;
+        const tx = a.x - cam.x - dy / len * spread, ty = a.y - cam.y + dx / len * spread;
         ctx.strokeStyle = SPACECO_THEME.accent; ctx.lineWidth = (i ? 2.2 : 3) + Math.sin(tm / 40 + i) * 1; ctx.shadowColor = SPACECO_THEME.accent; ctx.shadowBlur = 12;
-        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(a.x - cam.x, a.y - cam.y); ctx.stroke(); ctx.shadowBlur = 0;
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.shadowBlur = 0;
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
       });
     }
